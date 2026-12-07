@@ -145,8 +145,11 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/threads":
             url = (q.get("url") or [""])[0]
             try:
+                import importlib
+
                 import threads_fetch
 
+                importlib.reload(threads_fetch)  # dùng bản mới nhất mà không cần khởi động lại
                 r = threads_fetch.fetch(url)
                 if r.get("main"):
                     return self.send_json(r)
