@@ -150,7 +150,7 @@ def find_hot(accounts: list[str], topics: list[str], min_likes: int = 0, min_rep
         if trends:
             print("[i] Từ khóa đang hot ở Việt Nam:", ", ".join(trends))
         pages.append(("bảng tin Threads", "https://www.threads.com/"))
-        topics = list(dict.fromkeys(topics + trends[:6]))
+        topics = list(dict.fromkeys(topics + trends[:10]))
     search = lambda t: "https://www.threads.com/search?" + urllib.parse.urlencode({"q": t, "serp_type": "default"})
     pages += [(f"chủ đề '{t}'", search(t)) for t in topics]
     if not pages:

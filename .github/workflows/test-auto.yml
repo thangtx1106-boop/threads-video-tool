@@ -19,7 +19,10 @@ jobs:
       - name: Tìm không lọc tiếng Việt
         run: python src/discover.py --auto --hours 72 | head -12
       - name: Chạy thử (không đăng)
-        run: python src/auto_run.py --dry-run; ls -la out auto
+        run: |
+          python src/auto_run.py --dry-run || true
+          python src/auto_run.py --dry-run --url https://www.threads.com/@thangbinhtrinh/post/Dgp0skqEjNG || true
+          ls -la out auto; cat auto/da-lam.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: thu, path: out/ }

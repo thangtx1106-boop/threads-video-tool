@@ -166,9 +166,15 @@ def main() -> int:
             return 1
         from discover import find_hot
 
-        cands = find_hot(accounts, topics, as_int(cfg.get("tim_toi_thieu"), 0), min_c,
-                         float(as_int(cfg.get("bai_moi_trong_gio"), 72)), skip=done, auto_hot=auto_hot,
-                         vi_only=yes(cfg.get("chi_tieng_viet", "yes")))
+        min_l = as_int(cfg.get("tim_toi_thieu"), 0)
+        cands = find_hot(accounts, topics, 0, 0, float(as_int(cfg.get("bai_moi_trong_gio"), 72)), skip=done,
+                         auto_hot=auto_hot, vi_only=yes(cfg.get("chi_tieng_viet", "yes")))
+        strict = [c for c in cands if c["likes_n"] >= min_l and c.get("replies_n", 0) >= min_c]
+        if not strict:  # không bài nào đạt chuẩn: nới một nửa để vẫn có video
+            strict = [c for c in cands if c["likes_n"] >= min_l // 2 and c.get("replies_n", 0) >= max(3, min_c // 2)]
+            if strict:
+                lines.append("(Không bài nào đạt đủ chuẩn, đã hạ một nửa điều kiện tim/bình luận.)")
+        cands = strict
         lines.append(f"Tìm thấy **{len(cands)}** bài đạt điều kiện (chưa làm).")
         for c in cands[:5]:
             tp = f" 🔥{c['topic']}" if c.get("topic") else ""

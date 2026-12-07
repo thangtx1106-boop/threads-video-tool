@@ -21,7 +21,7 @@ tai_khoan:
 chu_de:
 
 # Điều kiện để coi là bài "hot"
-tim_toi_thieu: 500          # ít nhất bao nhiêu tim
+tim_toi_thieu: 300          # ít nhất bao nhiêu tim
 binh_luan_toi_thieu: 5      # ít nhất bao nhiêu bình luận (để có nội dung làm video)
 bai_moi_trong_gio: 72       # chỉ lấy bài đăng trong vòng bấy nhiêu giờ
 
