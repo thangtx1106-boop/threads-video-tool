@@ -125,8 +125,10 @@ def parse_blobs(blobs: list[str], url: str, meta: dict | None = None, dom: list 
     if main is None and meta and meta.get("text"):
         if not author and dom:
             author = dom[0].get("handle") or ""
-        main = {"id": "meta", "code": code, "handle": author or "nguoidung", "verified": False, "text": meta["text"],
-                "likes": "", "likes_n": 0, "replies": "", "time": "", "reply_to": ""}
+        d0 = dom[0] if dom and dom[0].get("handle") == author else {}
+        main = {"id": "meta", "code": code, "handle": author or "nguoidung", "verified": bool(d0.get("verified")),
+                "text": meta["text"], "likes": d0.get("likes", ""), "likes_n": 0, "replies": "",
+                "time": d0.get("time", ""), "reply_to": ""}
     if main is None:
         return {"main": None, "replies": [], "source": "none"}
     # bình luận = bài trả lời tác giả bài chính (hoặc trả lời trong cùng chuỗi)
