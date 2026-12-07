@@ -1,0 +1,662 @@
+#!/usr/bin/env python3
+"""Tạo video dọc 9:16 từ một kịch bản dạng thread (bài viết + bình luận).
+
+Cách dùng:
+    python src/make_video.py scripts/vi-du.txt -o out/vi-du.mp4
+    python src/make_video.py --url https://www.threads.com/@user/post/XXXX -o out/post.mp4
+
+Định dạng kịch bản: xem README.md.
+"""
+from __future__ import annotations
+
+import argparse
+import asyncio
+import hashlib
+import html
+import json
+import math
+import os
+import random
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import urllib.request
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
+
+ROOT = Path(__file__).resolve().parent.parent
+W, H = 1080, 1920
+FPS = 30
+
+# ---------------------------------------------------------------- data model
+
+
+@dataclass
+class Post:
+    handle: str = "nguoidung"
+    name: str = ""
+    text: str = ""
+    likes: str = ""
+    replies: str = ""
+    time: str = ""
+    verified: bool = False
+    avatar: str = ""  # đường dẫn ảnh (tùy chọn)
+    speak: str = ""  # câu đọc thay cho text (tùy chọn)
+
+
+@dataclass
+class Script:
+    title: str = ""
+    voice: str = "vi-VN-HoaiMyNeural"
+    rate: str = "+10%"
+    theme: str = "dark"
+    background: str = ""
+    music: str = ""
+    posts: list[Post] = field(default_factory=list)
+
+
+HEADER_KEYS = {"title", "voice", "rate", "theme", "background", "music"}
+POST_KEYS = {"likes", "replies", "time", "verified", "avatar", "speak", "name"}
+
+
+def parse_script(raw: str) -> Script:
+    """Kịch bản = header (key: value) + các khối bài viết ngăn cách bởi dòng '---'."""
+    sc = Script()
+    blocks = re.split(r"^\s*-{3,}\s*$", raw.replace("\r\n", "\n"), flags=re.M)
+    for block in blocks:
+        lines = block.strip("\n").split("\n")
+        # bỏ comment
+        lines = [l for l in lines if not l.lstrip().startswith("#")]
+        if not any(l.strip() for l in lines):
+            continue
+        # header chung (khối không có dòng @)
+        if not any(l.strip().startswith("@") for l in lines):
+            is_header = all(
+                (not l.strip()) or (":" in l and l.split(":", 1)[0].strip().lower() in HEADER_KEYS)
+                for l in lines
+            )
+            if is_header:
+                for l in lines:
+                    if ":" in l:
+                        k, v = l.split(":", 1)
+                        setattr(sc, k.strip().lower(), v.strip())
+                continue
+        p = Post()
+        body: list[str] = []
+        started = False
+        for l in lines:
+            s = l.strip()
+            if not started and not s:
+                continue
+            if not started and s.startswith("@"):
+                # @handle | Tên hiển thị
+                head = s[1:]
+                if "|" in head:
+                    h, n = head.split("|", 1)
+                    p.handle, p.name = h.strip(), n.strip()
+                else:
+                    p.handle = head.strip()
+                if p.handle.endswith("✓") or p.handle.endswith("✔"):
+                    p.handle = p.handle[:-1].strip()
+                    p.verified = True
+                started = True
+                continue
+            m = re.match(r"^(\w+)\s*:\s*(.*)$", s)
+            if m and m.group(1).lower() in POST_KEYS and not body:
+                k, v = m.group(1).lower(), m.group(2).strip()
+                if k == "verified":
+                    p.verified = v.lower() in ("1", "true", "yes", "co", "có", "x")
+                else:
+                    setattr(p, k, v)
+                started = True
+                continue
+            started = True
+            body.append(l.rstrip())
+        p.text = "\n".join(body).strip()
+        if p.text:
+            sc.posts.append(p)
+    return sc
+
+
+def fetch_threads_post(url: str) -> Script:
+    """Lấy nội dung bài chính từ link Threads (qua thẻ meta og:*). Chỉ là best-effort."""
+    req = urllib.request.Request(
+        url,
+        headers={
+            "User-Agent": "facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)",
+            "Accept-Language": "vi-VN,vi;q=0.9,en;q=0.8",
+        },
+    )
+    with urllib.request.urlopen(req, timeout=30) as r:
+        page = r.read().decode("utf-8", "replace")
+
+    def meta(prop: str) -> str:
+        m = re.search(
+            r'<meta[^>]+(?:property|name)="%s"[^>]+content="([^"]*)"' % re.escape(prop), page
+        ) or re.search(
+            r'<meta[^>]+content="([^"]*)"[^>]+(?:property|name)="%s"' % re.escape(prop), page
+        )
+        return html.unescape(m.group(1)) if m else ""
+
+    desc = meta("og:description") or meta("description")
+    title = meta("og:title")
+    m = re.search(r"/@([\w.]+)", url)
+    handle = m.group(1) if m else "nguoidung"
+    name = re.sub(r"\s*\(@[\w.]+\).*$", "", title).strip() or handle
+    if not desc:
+        raise SystemExit(
+            "Không đọc được nội dung từ link (Threads có thể đã chặn). Hãy dán nội dung vào kịch bản."
+        )
+    sc = Script()
+    sc.posts.append(Post(handle=handle, name=name, text=desc))
+    return sc
+
+
+# ---------------------------------------------------------------- fonts
+
+FONT_CANDIDATES = {
+    "regular": [
+        ROOT / "assets/fonts/BeVietnamPro-Regular.ttf",
+        "/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+    ],
+    "bold": [
+        ROOT / "assets/fonts/BeVietnamPro-SemiBold.ttf",
+        ROOT / "assets/fonts/BeVietnamPro-Bold.ttf",
+        "/usr/share/fonts/truetype/noto/NotoSans-Bold.ttf",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+    ],
+    "emoji": [
+        "/usr/share/fonts/truetype/noto/NotoColorEmoji.ttf",
+        "/usr/share/fonts/noto/NotoColorEmoji.ttf",
+    ],
+}
+
+
+def _find(kind: str) -> str | None:
+    for c in FONT_CANDIDATES[kind]:
+        if Path(c).exists():
+            return str(c)
+    return None
+
+
+_font_cache: dict = {}
+
+
+def font(kind: str, size: int):
+    key = (kind, size)
+    if key not in _font_cache:
+        path = _find(kind)
+        if path is None:
+            _font_cache[key] = ImageFont.load_default(size)
+        elif kind == "emoji":
+            _font_cache[key] = ImageFont.truetype(path, 109)  # Noto Color Emoji chỉ có size 109
+        else:
+            _font_cache[key] = ImageFont.truetype(path, size)
+    return _font_cache[key]
+
+
+EMOJI_RE = re.compile(
+    "(?:[\U0001F1E6-\U0001F1FF]{2})"  # cờ
+    "|(?:[\U0001F300-\U0001FAFF☀-➿⬀-⯿⌀-⏿]"
+    "(?:️)?(?:\U0001F3FB-\U0001F3FF)?(?:‍[\U0001F300-\U0001FAFF☀-➿](?:️)?)*)"
+)
+
+
+def split_runs(text: str):
+    """Tách chuỗi thành các đoạn (is_emoji, s)."""
+    out, pos = [], 0
+    for m in EMOJI_RE.finditer(text):
+        if m.start() > pos:
+            out.append((False, text[pos : m.start()]))
+        out.append((True, m.group(0)))
+        pos = m.end()
+    if pos < len(text):
+        out.append((False, text[pos:]))
+    return out
+
+
+def _emoji_img(e: str, size: int):
+    path = _find("emoji")
+    if not path:
+        return None
+    f = font("emoji", 109)
+    im = Image.new("RGBA", (160, 160), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    try:
+        d.text((0, 0), e, font=f, embedded_color=True)
+    except Exception:
+        return None
+    bbox = im.getbbox()
+    if not bbox:
+        return None
+    im = im.crop(bbox)
+    s = int(size * 1.05)
+    ratio = s / max(im.height, 1)
+    return im.resize((max(1, int(im.width * ratio)), s), Image.LANCZOS)
+
+
+def text_width(s: str, f, size: int) -> float:
+    w = 0.0
+    for is_e, chunk in split_runs(s):
+        if is_e:
+            w += size * 1.15
+        else:
+            w += f.getlength(chunk)
+    return w
+
+
+def draw_rich(img: Image.Image, xy, s: str, f, size: int, fill):
+    d = ImageDraw.Draw(img)
+    x, y = xy
+    for is_e, chunk in split_runs(s):
+        if is_e:
+            em = _emoji_img(chunk, size)
+            if em is not None:
+                img.alpha_composite(em, (int(x), int(y + size * 0.08)))
+            x += size * 1.15
+        else:
+            d.text((x, y), chunk, font=f, fill=fill)
+            x += f.getlength(chunk)
+
+
+def wrap(text: str, f, size: int, max_w: int) -> list[str]:
+    lines: list[str] = []
+    for para in text.split("\n"):
+        if not para.strip():
+            lines.append("")
+            continue
+        cur = ""
+        for word in para.split(" "):
+            cand = (cur + " " + word) if cur else word
+            if text_width(cand, f, size) <= max_w:
+                cur = cand
+                continue
+            if cur:
+                lines.append(cur)
+            # từ quá dài -> cắt theo ký tự
+            while text_width(word, f, size) > max_w:
+                i = len(word)
+                while i > 1 and text_width(word[:i], f, size) > max_w:
+                    i -= 1
+                lines.append(word[:i])
+                word = word[i:]
+            cur = word
+        lines.append(cur)
+    return lines
+
+
+# ---------------------------------------------------------------- card render
+
+THEMES = {
+    "dark": dict(card=(16, 16, 18, 255), text=(243, 245, 247), sub=(119, 119, 128), line=(52, 52, 58), accent=(0, 149, 246)),
+    "light": dict(card=(255, 255, 255, 255), text=(16, 16, 18), sub=(130, 130, 138), line=(222, 222, 226), accent=(0, 149, 246)),
+}
+
+PALETTE = [(255, 99, 132), (255, 159, 64), (255, 205, 86), (75, 192, 192), (54, 162, 235), (153, 102, 255), (46, 204, 113), (231, 76, 60)]
+
+
+def make_avatar(p: Post, size: int) -> Image.Image:
+    mask = Image.new("L", (size * 4, size * 4), 0)
+    ImageDraw.Draw(mask).ellipse((0, 0, size * 4 - 1, size * 4 - 1), fill=255)
+    mask = mask.resize((size, size), Image.LANCZOS)
+    src = None
+    if p.avatar:
+        ap = Path(p.avatar)
+        if not ap.is_absolute():
+            ap = ROOT / ap
+        if ap.exists():
+            src = Image.open(ap).convert("RGB")
+            m = min(src.size)
+            src = src.crop(((src.width - m) // 2, (src.height - m) // 2, (src.width + m) // 2, (src.height + m) // 2)).resize((size, size), Image.LANCZOS)
+    if src is None:
+        h = int(hashlib.md5(p.handle.encode()).hexdigest(), 16)
+        c1 = PALETTE[h % len(PALETTE)]
+        c2 = PALETTE[(h // 7) % len(PALETTE)]
+        src = Image.new("RGB", (size, size))
+        d = ImageDraw.Draw(src)
+        for i in range(size):
+            t = i / size
+            d.line([(0, i), (size, i)], fill=tuple(int(c1[k] * (1 - t) + c2[k] * t) for k in range(3)))
+        initial = (p.name or p.handle or "?")[0].upper()
+        f = font("bold", int(size * 0.45))
+        bb = d.textbbox((0, 0), initial, font=f)
+        d.text(((size - (bb[2] - bb[0])) / 2 - bb[0], (size - (bb[3] - bb[1])) / 2 - bb[1]), initial, font=f, fill="white")
+    out = Image.new("RGBA", (size, size))
+    out.paste(src, (0, 0), mask)
+    return out
+
+
+def draw_icon_heart(d, x, y, s, col, w=4):
+    # trái tim đơn giản bằng 2 cung + 2 đường
+    r = s / 4
+    d.arc((x, y, x + 2 * r, y + 2 * r), 140, 360, fill=col, width=w)
+    d.arc((x + 2 * r, y, x + 4 * r, y + 2 * r), 180, 40, fill=col, width=w)
+    d.line((x + 0.25 * r, y + 1.6 * r, x + 2 * r, y + 3.6 * r), fill=col, width=w)
+    d.line((x + 3.75 * r, y + 1.6 * r, x + 2 * r, y + 3.6 * r), fill=col, width=w)
+
+
+def draw_icon_bubble(d, x, y, s, col, w=4):
+    d.ellipse((x, y, x + s, y + s * 0.9), outline=col, width=w)
+    d.line((x + s * 0.15, y + s * 0.7, x, y + s), fill=col, width=w)
+
+
+def draw_icon_repost(d, x, y, s, col, w=4):
+    d.rounded_rectangle((x, y + s * 0.2, x + s, y + s * 0.8), radius=int(s * 0.25), outline=col, width=w)
+    d.polygon([(x + s * 0.65, y + s * 0.05), (x + s * 0.85, y + s * 0.2), (x + s * 0.65, y + s * 0.35)], fill=col)
+
+
+def draw_icon_send(d, x, y, s, col, w=4):
+    d.polygon([(x, y + s * 0.1), (x + s, y + s * 0.5), (x, y + s * 0.9), (x + s * 0.2, y + s * 0.5)], outline=col, width=w)
+
+
+def render_card(p: Post, theme: str, card_w: int = 960, max_h: int = 1500, is_reply: bool = False) -> Image.Image:
+    th = THEMES.get(theme, THEMES["dark"])
+    pad = 44
+    av = 96
+    text_x = pad + av + 28
+    text_w = card_w - text_x - pad
+    # tự giảm cỡ chữ nếu bài quá dài
+    for size in (50, 46, 42, 38, 35, 32, 29, 26, 23):
+        f = font("regular", size)
+        lines = wrap(p.text, f, size, text_w)
+        lh = int(size * 1.38)
+        body_h = len(lines) * lh
+        total = pad + 62 + body_h + 36 + 50 + pad
+        if total <= max_h:
+            break
+    card = Image.new("RGBA", (card_w, total), (0, 0, 0, 0))
+    d = ImageDraw.Draw(card)
+    d.rounded_rectangle((0, 0, card_w - 1, total - 1), radius=40, fill=th["card"])
+    card.alpha_composite(make_avatar(p, av), (pad, pad))
+
+    # tên + tích + thời gian
+    fb = font("bold", 40)
+    name = p.handle if not p.name else p.handle
+    x = text_x
+    draw_rich(card, (x, pad), name, fb, 40, th["text"])
+    x += text_width(name, fb, 40) + 12
+    if p.verified:
+        cy = pad + 25
+        d.ellipse((x, cy - 15, x + 30, cy + 15), fill=th["accent"])
+        d.line((x + 8, cy, x + 13, cy + 6, x + 23, cy - 6), fill="white", width=4)
+        x += 42
+    if p.time:
+        d.text((x, pad + 2), p.time, font=font("regular", 38), fill=th["sub"])
+    d.text((card_w - pad - 50, pad - 6), "···", font=font("bold", 40), fill=th["sub"])
+
+    y = pad + 62
+    for ln in lines:
+        draw_rich(card, (text_x, y), ln, f, size, th["text"])
+        y += lh
+
+    # hàng icon
+    y += 30
+    ix = text_x
+    s = 42
+    col = th["text"]
+    draw_icon_heart(d, ix, y, s, col)
+    ix += s + 14
+    if p.likes:
+        d.text((ix, y), p.likes, font=font("regular", 34), fill=th["sub"])
+        ix += font("regular", 34).getlength(p.likes) + 26
+    else:
+        ix += 26
+    draw_icon_bubble(d, ix, y, s * 0.9, col)
+    ix += s + 14
+    if p.replies:
+        d.text((ix, y), p.replies, font=font("regular", 34), fill=th["sub"])
+        ix += font("regular", 34).getlength(p.replies) + 26
+    else:
+        ix += 26
+    draw_icon_repost(d, ix, y, s, col)
+    ix += s + 40
+    draw_icon_send(d, ix, y, s * 0.9, col)
+
+    # bóng đổ
+    shadow = Image.new("RGBA", (card_w + 80, total + 80), (0, 0, 0, 0))
+    ImageDraw.Draw(shadow).rounded_rectangle((40, 50, card_w + 40, total + 40), radius=40, fill=(0, 0, 0, 140))
+    shadow = shadow.filter(ImageFilter.GaussianBlur(22))
+    shadow.alpha_composite(card, (40, 40))
+    return shadow
+
+
+# ---------------------------------------------------------------- audio / video
+
+
+async def _tts(text: str, voice: str, rate: str, out: Path):
+    import edge_tts
+
+    await edge_tts.Communicate(text, voice, rate=rate).save(str(out))
+
+
+def reading_time(text: str) -> float:
+    """Thời gian hiển thị khi không có giọng đọc (~3 từ/giây, tối thiểu 3s)."""
+    return max(3.0, len(text.split()) / 3.0)
+
+
+def make_silence(path: Path, seconds: float):
+    run(["ffmpeg", "-y", "-hide_banner", "-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo",
+         "-t", f"{seconds:.2f}", "-c:a", "libmp3lame", "-q:a", "6", str(path)])
+
+
+def tts_with_fallback(text: str, voice: str, rate: str, out: Path):
+    for attempt in range(3):
+        try:
+            asyncio.run(_tts(text, voice, rate, out))
+            if out.exists() and out.stat().st_size > 0:
+                return
+        except Exception as e:  # mạng chập chờn
+            print(f"[!] Edge TTS lỗi ({e}), thử lại...")
+    try:  # dự phòng: Google TTS
+        from gtts import gTTS
+
+        gTTS(text, lang=voice.split("-")[0] or "vi").save(str(out))
+        print("[i] Dùng giọng Google TTS dự phòng")
+        return
+    except Exception as e:
+        print(f"[!] Google TTS cũng lỗi ({e})")
+    if os.environ.get("ALLOW_SILENT") == "1":
+        print("[!] Không có giọng đọc, dùng khoảng lặng")
+        make_silence(out, reading_time(text))
+        return
+    raise SystemExit("Không tạo được giọng đọc.")
+
+
+def clean_for_speech(text: str) -> str:
+    t = EMOJI_RE.sub(" ", text)
+    t = re.sub(r"https?://\S+", " đường link ", t)
+    t = re.sub(r"[#@](\w+)", r"\1", t)
+    t = re.sub(r"\s+", " ", t).strip()
+    return t or "..."
+
+
+def run(cmd: list[str]):
+    r = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    if r.returncode != 0:
+        sys.stderr.write(r.stderr[-3000:])
+        raise SystemExit(f"Lệnh lỗi: {' '.join(cmd[:4])} ...")
+    return r.stdout
+
+
+def duration(path: Path) -> float:
+    out = run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "json", str(path)])
+    return float(json.loads(out)["format"]["duration"])
+
+
+def resolve_asset(value: str, folder: str, exts: tuple[str, ...]) -> Path | None:
+    """value: đường dẫn cụ thể, 'none', hoặc rỗng (= chọn ngẫu nhiên trong assets/<folder>)."""
+    if value and value.lower() in ("none", "khong", "không", "off"):
+        return None
+    if value:
+        p = Path(value)
+        if not p.is_absolute():
+            p = ROOT / p
+        if p.exists():
+            return p
+        print(f"[!] Không thấy file {value}, bỏ qua.")
+        return None
+    d = ROOT / "assets" / folder
+    files = sorted(f for f in d.glob("*") if f.suffix.lower() in exts) if d.exists() else []
+    return random.choice(files) if files else None
+
+
+def gradient_bg(path: Path, seed: str):
+    h = int(hashlib.md5(seed.encode()).hexdigest(), 16)
+    c1 = PALETTE[h % len(PALETTE)]
+    c2 = PALETTE[(h // 11) % len(PALETTE)]
+    small = Image.new("RGB", (W // 8, H // 8))
+    d = ImageDraw.Draw(small)
+    for i in range(small.height):
+        t = i / small.height
+        d.line([(0, i), (small.width, i)], fill=tuple(int((c1[k] * (1 - t) + c2[k] * t) * 0.55) for k in range(3)))
+    small.resize((W, H), Image.BICUBIC).save(path)
+
+
+def build_video(sc: Script, out_path: Path, keep_tmp: bool = False):
+    if not sc.posts:
+        raise SystemExit("Kịch bản không có bài viết nào.")
+    tmp = Path(tempfile.mkdtemp(prefix="tvid_"))
+    print(f"[i] {len(sc.posts)} thẻ, giọng {sc.voice}, thư mục tạm {tmp}")
+
+    # 1) ảnh thẻ + giọng đọc
+    segs = []
+    for i, p in enumerate(sc.posts):
+        card = render_card(p, sc.theme, is_reply=i > 0)
+        cpath = tmp / f"card_{i:03d}.png"
+        card.save(cpath)
+        apath = tmp / f"voice_{i:03d}.mp3"
+        speech = clean_for_speech(p.speak or p.text)
+        if sc.voice.lower() in ("none", "off", "khong", "không"):
+            make_silence(apath, reading_time(p.text))
+        else:
+            tts_with_fallback(speech, sc.voice, sc.rate, apath)
+        dur = duration(apath) + 0.6
+        segs.append((cpath, apath, dur, card.size))
+        print(f"    thẻ {i + 1}: {dur:.1f}s")
+
+    total = sum(s[2] for s in segs) + 0.5
+
+    # 2) nền
+    bg = resolve_asset(sc.background, "backgrounds", (".mp4", ".mov", ".webm", ".mkv", ".jpg", ".jpeg", ".png"))
+    inputs: list[str] = []
+    if bg is None:
+        gp = tmp / "bg.png"
+        gradient_bg(gp, sc.title or sc.posts[0].text)
+        inputs += ["-loop", "1", "-framerate", str(FPS), "-t", f"{total:.2f}", "-i", str(gp)]
+        bg_chain = "[0:v]scale=%d:%d,setsar=1[bg]" % (W, H)
+    elif bg.suffix.lower() in (".jpg", ".jpeg", ".png"):
+        inputs += ["-loop", "1", "-framerate", str(FPS), "-t", f"{total:.2f}", "-i", str(bg)]
+        bg_chain = "[0:v]scale=%d:%d:force_original_aspect_ratio=increase,crop=%d:%d,setsar=1,gblur=sigma=6,eq=brightness=-0.12[bg]" % (W, H, W, H)
+    else:
+        bdur = duration(bg)
+        start = random.uniform(0, max(0.0, bdur - total)) if bdur > total else 0
+        inputs += ["-stream_loop", "-1", "-ss", f"{start:.2f}", "-i", str(bg)]
+        bg_chain = "[0:v]scale=%d:%d:force_original_aspect_ratio=increase,crop=%d:%d,setsar=1,fps=%d,eq=brightness=-0.08[bg]" % (W, H, W, H, FPS)
+
+    # 3) thẻ: mỗi thẻ hiện trong khoảng thời gian của nó, trượt nhẹ lên + mờ dần vào
+    filters = [bg_chain]
+    last = "bg"
+    t = 0.25
+    for i, (cpath, apath, dur, (cw, ch)) in enumerate(segs):
+        idx = 1 + i
+        inputs += ["-loop", "1", "-framerate", str(FPS), "-t", f"{dur + 0.5:.2f}", "-i", str(cpath)]
+        t0, t1 = t, t + dur
+        filters.append(f"[{idx}:v]format=rgba,fade=t=in:st=0:d=0.25:alpha=1,setpts=PTS+{t0:.3f}/TB[c{i}]")
+        x = (W - cw) // 2
+        ybase = (H - ch) // 2
+        y_expr = f"{ybase}+40*max(0\\,1-(t-{t0:.3f})/0.25)"
+        filters.append(
+            f"[{last}][c{i}]overlay=x={x}:y='{y_expr}':enable='between(t,{t0:.3f},{t1:.3f})':eof_action=pass[v{i}]"
+        )
+        last = f"v{i}"
+        t = t1
+
+    # 4) âm thanh: nối các đoạn giọng đọc + nhạc nền nhỏ
+    n_img = 1 + len(segs)
+    aidx = []
+    for i, (_, apath, dur, _) in enumerate(segs):
+        inputs += ["-i", str(apath)]
+        aidx.append(n_img + i)
+    alabels = []
+    t = 0.25
+    for i, (_, _, dur, _) in enumerate(segs):
+        ms = int(t * 1000)
+        filters.append(f"[{aidx[i]}:a]aresample=44100,adelay={ms}|{ms}[a{i}]")
+        alabels.append(f"[a{i}]")
+        t += dur
+    filters.append(f"{''.join(alabels)}amix=inputs={len(alabels)}:normalize=0:dropout_transition=0[voice]")
+    music = resolve_asset(sc.music, "music", (".mp3", ".m4a", ".wav", ".ogg", ".aac"))
+    if music is not None:
+        inputs += ["-stream_loop", "-1", "-i", str(music)]
+        midx = n_img + len(segs)
+        filters.append(f"[{midx}:a]aresample=44100,volume=0.12,afade=t=out:st={max(0, total - 1.5):.2f}:d=1.5[bgm]")
+        filters.append("[voice][bgm]amix=inputs=2:normalize=0:duration=first[aout]")
+        aout = "[aout]"
+    else:
+        aout = "[voice]"
+
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    cmd = [
+        "ffmpeg", "-y", "-hide_banner", *inputs,
+        "-filter_complex", ";".join(filters),
+        "-map", f"[{last}]", "-map", aout,
+        "-t", f"{total:.2f}",
+        "-c:v", "libx264", "-preset", "veryfast", "-crf", "21", "-pix_fmt", "yuv420p", "-r", str(FPS),
+        "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart",
+        str(out_path),
+    ]
+    print("[i] Đang ghép video...")
+    run(cmd)
+    # ảnh xem trước (thẻ đầu tiên)
+    run(["ffmpeg", "-y", "-hide_banner", "-ss", "1.0", "-i", str(out_path), "-frames:v", "1", str(out_path.with_suffix(".jpg"))])
+    if not keep_tmp:
+        shutil.rmtree(tmp, ignore_errors=True)
+    print(f"[✓] Xong: {out_path} ({total:.1f}s)")
+
+
+def main():
+    ap = argparse.ArgumentParser(description="Tạo video dọc từ kịch bản dạng thread")
+    ap.add_argument("script", nargs="?", help="file kịch bản .txt")
+    ap.add_argument("--url", help="link bài Threads (chỉ lấy bài chính)")
+    ap.add_argument("--text", help="nội dung nhanh, các bài cách nhau bằng ' || '")
+    ap.add_argument("-o", "--out", default="out/video.mp4")
+    ap.add_argument("--voice")
+    ap.add_argument("--rate")
+    ap.add_argument("--theme", choices=list(THEMES))
+    ap.add_argument("--background")
+    ap.add_argument("--music")
+    ap.add_argument("--keep-tmp", action="store_true")
+    a = ap.parse_args()
+
+    if a.script:
+        sc = parse_script(Path(a.script).read_text(encoding="utf-8"))
+    elif a.url:
+        sc = fetch_threads_post(a.url)
+    elif a.text:
+        sc = Script()
+        for i, part in enumerate(a.text.split("||")):
+            part = part.strip()
+            if not part:
+                continue
+            m = re.match(r"^@([\w.]+)\s*[:：]\s*(.*)$", part, flags=re.S)
+            if m:
+                sc.posts.append(Post(handle=m.group(1), text=m.group(2).strip()))
+            else:
+                sc.posts.append(Post(handle="tacgia" if i == 0 else f"nguoidung{i}", text=part))
+    else:
+        ap.error("Cần file kịch bản, --url hoặc --text")
+
+    for k in ("voice", "rate", "theme", "background", "music"):
+        v = getattr(a, k)
+        if v:
+            setattr(sc, k, v)
+    build_video(sc, Path(a.out), keep_tmp=a.keep_tmp)
+
+
+if __name__ == "__main__":
+    main()

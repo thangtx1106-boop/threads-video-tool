@@ -1,0 +1,29 @@
+# Kịch bản mẫu. Dòng bắt đầu bằng # là ghi chú, không hiện trong video.
+title: Lương 15 triệu ở Hà Nội
+voice: vi-VN-HoaiMyNeural
+theme: dark
+
+---
+@minh.anh.92 ✓
+time: 2 giờ
+likes: 12,4K
+replies: 856
+Lương 15 triệu ở Hà Nội thì sống thế nào cho đủ ạ? 😭 Tiền nhà 4 triệu, ăn uống 4 triệu, xăng xe điện nước thêm 1,5 triệu nữa. Cuối tháng chẳng còn đồng nào để tiết kiệm...
+
+---
+@tuan.dev
+time: 1 giờ
+likes: 3,2K
+Nấu cơm mang đi làm là tiết kiệm được ngay 2 triệu bạn ạ. Mình làm 2 năm rồi, cuối năm dư được hẳn 30 triệu 💪
+
+---
+@hoa.nguyen
+time: 45 phút
+likes: 1,1K
+Ở ghép với bạn đi, tiền nhà còn một nửa thôi. Hồi mới ra trường mình cũng vậy.
+
+---
+@khanh_linh ✓
+time: 20 phút
+likes: 987
+Quan trọng là tăng thu nhập chứ cắt mãi cũng có giới hạn. Học thêm một kỹ năng, nhận việc làm thêm buổi tối ✨

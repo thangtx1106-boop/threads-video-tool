@@ -1,0 +1,58 @@
+# Threads Video Tool 🎬
+
+Biến một bài viết dạng thread (bài chính + bình luận) thành **video dọc 9:16** có giọng đọc AI tiếng Việt, chạy hoàn toàn trên **GitHub Actions**: không cần cài gì lên máy.
+
+Mỗi bài/bình luận hiện thành một thẻ bài viết trên nền màu (hoặc video/ảnh nền của bạn), giọng đọc AI đọc nội dung, có thể thêm nhạc nền. Kết quả là file MP4 1080×1920 để đăng TikTok, Reels, Shorts.
+
+## Cách dùng nhanh
+
+### Cách 1: Viết kịch bản (khuyên dùng)
+1. Vào thư mục `scripts/`, bấm **Add file → Create new file**, đặt tên ví dụ `scripts/bai-1.txt`.
+2. Dán nội dung theo mẫu bên dưới, bấm **Commit changes**.
+3. Vào tab **Actions** → lần chạy mới nhất **Tạo video** → đợi 1 đến 3 phút → tải video ở mục **Artifacts**.
+
+Mỗi lần thêm hoặc sửa file trong `scripts/`, video được tạo tự động.
+
+### Cách 2: Bấm nút
+Tab **Actions** → **Tạo video** → **Run workflow**, rồi điền một trong ba ô:
+- tên file kịch bản (vd `scripts/vi-du.txt`),
+- link bài Threads (chỉ lấy được bài chính, Threads đôi khi chặn),
+- hoặc nội dung nhanh: `@an: Câu hỏi của tôi... || @binh: Câu trả lời...`
+
+## Định dạng kịch bản
+
+```text
+# Dòng bắt đầu bằng # là ghi chú
+title: Tên video
+voice: vi-VN-HoaiMyNeural      # hoặc vi-VN-NamMinhNeural, hoặc none (không đọc)
+rate: +10%                      # tốc độ đọc
+theme: dark                     # dark hoặc light
+background:                     # bỏ trống = chọn ngẫu nhiên trong assets/backgrounds, none = nền màu
+music:                          # bỏ trống = chọn ngẫu nhiên trong assets/music, none = không nhạc
+
+---
+@ten.nguoi.dang ✓
+time: 2 giờ
+likes: 12,4K
+replies: 856
+Nội dung bài chính. Có thể nhiều dòng, có emoji 😭
+
+---
+@nguoi.binh.luan
+likes: 3,2K
+Nội dung bình luận thứ nhất.
+```
+
+- Mỗi khối ngăn cách bằng dòng `---` là một thẻ trong video.
+- Dấu `✓` sau tên là tích xanh.
+- `time`, `likes`, `replies`, `avatar` (đường dẫn ảnh trong repo), `speak` (câu đọc khác với chữ hiển thị) đều tùy chọn.
+
+## Nền và nhạc
+- Bỏ video nền (`.mp4`) hoặc ảnh vào `assets/backgrounds/`, nhạc (`.mp3`) vào `assets/music/`. Tool tự chọn ngẫu nhiên và tự cắt về khung dọc.
+- Chỉ dùng video/nhạc bạn có quyền sử dụng.
+
+## Chạy trên máy (tùy chọn)
+```bash
+pip install -r requirements.txt   # cần ffmpeg
+python src/make_video.py scripts/vi-du.txt -o out/vi-du.mp4
+```

@@ -1,0 +1,111 @@
+name: Tạo video
+
+on:
+  # Bấm "Run workflow" trong tab Actions
+  workflow_dispatch:
+    inputs:
+      script:
+        description: "File kịch bản trong thư mục scripts/ (vd: scripts/vi-du.txt). Bỏ trống nếu dùng link hoặc nội dung nhanh"
+        required: false
+        default: "scripts/vi-du.txt"
+      url:
+        description: "Hoặc: link bài Threads (chỉ lấy bài chính)"
+        required: false
+      text:
+        description: "Hoặc: nội dung nhanh, các bài cách nhau bằng || (vd: @an: Câu hỏi... || @binh: Trả lời...)"
+        required: false
+      voice:
+        description: "Giọng đọc"
+        type: choice
+        default: "vi-VN-HoaiMyNeural"
+        options:
+          - vi-VN-HoaiMyNeural
+          - vi-VN-NamMinhNeural
+          - none
+      theme:
+        description: "Giao diện thẻ"
+        type: choice
+        default: dark
+        options: [dark, light]
+  # Tự chạy khi thêm/sửa kịch bản trong scripts/
+  push:
+    paths:
+      - "scripts/**.txt"
+
+permissions:
+  contents: read
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Cài đặt
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fonts-noto-core fonts-noto-color-emoji > /dev/null
+          pip install -q -r requirements.txt
+          mkdir -p assets/fonts
+          for f in Regular SemiBold; do
+            curl -fsSL -o assets/fonts/BeVietnamPro-$f.ttf \
+              https://github.com/google/fonts/raw/main/ofl/bevietnampro/BeVietnamPro-$f.ttf || true
+          done
+
+      - name: Tạo video
+        env:
+          IN_SCRIPT: ${{ inputs.script }}
+          IN_URL: ${{ inputs.url }}
+          IN_TEXT: ${{ inputs.text }}
+          IN_VOICE: ${{ inputs.voice }}
+          IN_THEME: ${{ inputs.theme }}
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          set -e
+          mkdir -p out
+          opts=()
+          [ -n "$IN_VOICE" ] && opts+=(--voice "$IN_VOICE")
+          [ -n "$IN_THEME" ] && opts+=(--theme "$IN_THEME")
+          stamp=$(date -u +%Y%m%d-%H%M%S)
+          if [ "$EVENT" = "push" ]; then
+            # render các kịch bản vừa thêm/sửa
+            files=$(git diff --name-only --diff-filter=AM "$BEFORE" HEAD -- 'scripts/*.txt' 2>/dev/null || ls scripts/*.txt)
+            [ -z "$files" ] && files=$(git diff --name-only --diff-filter=AM HEAD~1 HEAD -- 'scripts/*.txt' 2>/dev/null || ls scripts/*.txt)
+            for f in $files; do
+              name=$(basename "$f" .txt)
+              python src/make_video.py "$f" -o "out/$name.mp4"
+            done
+          elif [ -n "$IN_TEXT" ]; then
+            python src/make_video.py --text "$IN_TEXT" -o "out/video-$stamp.mp4" "${opts[@]}"
+          elif [ -n "$IN_URL" ]; then
+            python src/make_video.py --url "$IN_URL" -o "out/threads-$stamp.mp4" "${opts[@]}"
+          else
+            name=$(basename "$IN_SCRIPT" .txt)
+            python src/make_video.py "$IN_SCRIPT" -o "out/$name.mp4" "${opts[@]}"
+          fi
+          ls -la out
+
+      - name: Tải video lên (Artifacts)
+        uses: actions/upload-artifact@v4
+        with:
+          name: video-${{ github.run_number }}
+          path: out/
+          retention-days: 14
+
+      - name: Tóm tắt
+        run: |
+          echo "## ✅ Đã tạo video" >> "$GITHUB_STEP_SUMMARY"
+          echo "Kéo xuống mục **Artifacts** bên dưới, bấm **video-${{ github.run_number }}** để tải file zip chứa MP4." >> "$GITHUB_STEP_SUMMARY"
+          for f in out/*.mp4; do
+            d=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$f")
+            echo "- \`$(basename "$f")\`: ${d%.*} giây" >> "$GITHUB_STEP_SUMMARY"
+          done
