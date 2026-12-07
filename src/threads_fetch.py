@@ -185,8 +185,17 @@ async def _fetch(url: str, headless: bool = True, scrolls: int = 6) -> dict:
         except Exception:
             dom = []
         logged_in = not await page.locator('a[href*="/login"]').count()
+        final_url = page.url  # link /share/... sẽ chuyển sang /@ten/post/MA
+        if "/post/" not in final_url:
+            try:
+                canon = await page.get_attribute('link[rel="canonical"]', "href", timeout=2000) or ""
+                if "/post/" in canon:
+                    final_url = canon
+            except Exception:
+                pass
         await ctx.close()
-    res = parse_blobs(blobs, url, meta, dom)
+    res = parse_blobs(blobs, final_url, meta, dom)
+    res["url"] = final_url
     res["logged_in"] = logged_in
     return res
 

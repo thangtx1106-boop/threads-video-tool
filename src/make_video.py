@@ -144,6 +144,7 @@ def fetch_threads_post(url: str) -> Script:
     )
     with urllib.request.urlopen(req, timeout=30) as r:
         page = r.read().decode("utf-8", "replace")
+        url = r.geturl() or url  # link /share/ chuyển hướng sang link bài thật
 
     def meta(prop: str) -> str:
         m = re.search(
@@ -155,7 +156,8 @@ def fetch_threads_post(url: str) -> Script:
 
     desc = meta("og:description") or meta("description")
     title = meta("og:title")
-    m = re.search(r"/@([\w.]+)", url)
+    m = re.search(r"/@([\w.]+)", url) or re.search(r"\(@([\w.]+)\)", meta("og:title")) or re.search(
+        r'<link[^>]+rel="canonical"[^>]+href="[^"]*/@([\w.]+)', page)
     handle = m.group(1) if m else "nguoidung"
     name = re.sub(r"\s*\(@[\w.]+\).*$", "", title).strip() or handle
     if not desc:
