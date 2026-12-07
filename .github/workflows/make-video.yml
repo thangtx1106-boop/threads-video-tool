@@ -1,9 +1,16 @@
 name: Tạo video
+run-name: ${{ inputs.job_id && format('web {0}', inputs.job_id) || 'Tạo video' }}
 
 on:
   # Bấm "Run workflow" trong tab Actions
   workflow_dispatch:
     inputs:
+      job_id:
+        description: "(dùng cho trang web) mã công việc"
+        required: false
+      script_b64:
+        description: "(dùng cho trang web) kịch bản mã hóa base64"
+        required: false
       script:
         description: "File kịch bản trong thư mục scripts/ (vd: scripts/vi-du.txt). Bỏ trống nếu dùng link hoặc nội dung nhanh"
         required: false
@@ -69,6 +76,8 @@ jobs:
       - name: Tạo video
         env:
           IN_SCRIPT: ${{ inputs.script }}
+          IN_B64: ${{ inputs.script_b64 }}
+          IN_JOB: ${{ inputs.job_id }}
           IN_URL: ${{ inputs.url }}
           IN_TEXT: ${{ inputs.text }}
           IN_VOICE: ${{ inputs.voice }}
@@ -94,6 +103,8 @@ jobs:
               name=$(basename "$f" .txt)
               python src/make_video.py "$f" -o "out/$name.mp4"
             done
+          elif [ -n "$IN_B64" ]; then
+            python src/make_video.py --script-b64 "$IN_B64" -o "out/${IN_JOB:-web-$stamp}.mp4"
           elif [ -n "$IN_TEXT" ]; then
             python src/make_video.py --text "$IN_TEXT" -o "out/video-$stamp.mp4" "${opts[@]}"
           elif [ -n "$IN_URL" ]; then
@@ -115,7 +126,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          tag="video-${{ github.run_number }}"
+          tag="${{ inputs.job_id && format('web-{0}', inputs.job_id) || format('video-{0}', github.run_number) }}"
           names=$(ls out/*.mp4 | xargs -n1 basename | sed 's/\.mp4$//' | paste -sd ,)
           gh release create "$tag" out/*.mp4 out/*.jpg \
             --repo "${{ github.repository }}" \
@@ -124,7 +135,7 @@ jobs:
 
       - name: Tóm tắt
         run: |
-          base="https://github.com/${{ github.repository }}/releases/download/video-${{ github.run_number }}"
+          base="https://github.com/${{ github.repository }}/releases/download/${{ inputs.job_id && format('web-{0}', inputs.job_id) || format('video-{0}', github.run_number) }}"
           echo "## ✅ Đã tạo video" >> "$GITHUB_STEP_SUMMARY"
           echo "Bấm để tải thẳng về máy:" >> "$GITHUB_STEP_SUMMARY"
           for f in out/*.mp4; do

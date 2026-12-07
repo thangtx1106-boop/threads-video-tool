@@ -5,167 +5,321 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="theme-color" content="#121014">
-<title>Soạn video thread</title>
+<meta name="theme-color" content="#0b1230">
+<title>Studio video thread</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
-/* VOICE: nhanh, gọn, như một bàn dựng video ngắn
-   IDEA: bàn dựng: bên trái là kịch bản, bên phải là điện thoại đang phát
-   PICTURE: khung điện thoại 9:16 với thẻ bài viết như trong video thật
-   COLOUR and TYPE: nền đen tím, gradient đỏ cam của video, accent xanh; Be Vietnam Pro
-   LAYOUT: hai cột trên màn rộng, xếp chồng (điện thoại trước) trên điện thoại */
-:root{color-scheme:light dark;--bg:light-dark(#f4f2f6,#121014);--panel:light-dark(#ffffff,#1c1920);--ink:light-dark(#141216,#f3f2f5);--sub:light-dark(#6b6873,#9a96a3);--line:light-dark(#e2dfe7,#2d2932);--acc:#0a84ff;--hot:#ff5a4e}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root{--bg:#0b1230;--panel:#111a3f;--panel2:#0e1636;--ink:#eef1ff;--sub:#93a0d6;--line:#26336b;--acc:#2f6bff;--acc2:#5b8cff;--ok:#36d399;--bad:#ff6b6b}
+:root.light{--bg:#eef1fa;--panel:#ffffff;--panel2:#f5f7fd;--ink:#121735;--sub:#5d6893;--line:#d6dcf0;--acc:#2456f5;--acc2:#2456f5}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Be Vietnam Pro",system-ui,sans-serif;overflow-x:clip}
-h1{font-size:clamp(28px,4vw,40px);line-height:1.05;margin:0 0 6px;font-weight:800;text-wrap:balance}
-.top{padding:28px max(4vw,16px) 8px;max-width:1240px;margin:auto}
-.top p{margin:0;color:var(--sub);max-width:62ch}
-.wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,400px);gap:28px;padding:20px max(4vw,16px) 48px;max-width:1240px;margin:auto;align-items:start}
-.stage{position:sticky;top:16px}
-.phone{aspect-ratio:9/16;border-radius:34px;overflow:hidden;position:relative;background:linear-gradient(#7a2a24,#8a5a20);box-shadow:0 30px 60px -20px #0008, inset 0 0 0 8px #000;display:grid;place-items:center;padding:0 18px}
-.phone.light-card .card{background:#fff;color:#111}
-.card{width:100%;background:#101012;color:#f3f5f7;border-radius:16px;padding:16px;display:grid;grid-template-columns:40px 1fr;gap:4px 12px;box-shadow:0 14px 30px -10px #000a;animation:in .35s ease}
-@keyframes in{from{opacity:0;transform:translateY(14px)}}
-@media (prefers-reduced-motion:reduce){.card{animation:none}}
-.av{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:800;grid-row:span 3}
-.who{display:flex;gap:6px;align-items:center;font-weight:600;font-size:15px}
-.who small{font-weight:400;color:#8a8a93;font-size:14px}
-.tick{width:14px;height:14px;border-radius:50%;background:var(--acc);display:inline-grid;place-items:center}
-.body{font-size:16px;line-height:1.38;white-space:pre-wrap;overflow-wrap:anywhere}
-.icons{display:flex;gap:16px;color:#8a8a93;font-size:13px;margin-top:6px;align-items:center}
-.icons svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2;vertical-align:-4px}
-.nav{display:flex;justify-content:space-between;align-items:center;margin-top:12px;color:var(--sub);font-size:14px}
-button,.btn{font:600 15px "Be Vietnam Pro",sans-serif;min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none}
-button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible,.btn:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
-.primary{background:var(--hot);border-color:var(--hot);color:#fff}
-.panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px;margin-bottom:16px}
-.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Be Vietnam Pro",system-ui,sans-serif;overflow-x:clip}
+a{color:var(--acc2)}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:12px 16px;padding:16px max(3vw,14px);max-width:1280px;margin:auto}
+.logo{width:44px;height:44px;border-radius:12px;background:linear-gradient(135deg,var(--acc),#8a5bff);display:grid;place-items:center;flex:none}
+.brand h1{font-size:22px;margin:0;line-height:1.1;font-weight:800}.brand p{margin:0;color:var(--sub);font-size:13px}
+.hright{margin-left:auto;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.wrap{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:16px;padding:0 max(3vw,14px) 16px;max-width:1280px;margin:auto;align-items:start}
+.col{display:grid;gap:14px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px}
+.panel h2{font-size:16px;margin:0 0 12px;font-weight:800;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;align-items:end}
+.line{display:flex;gap:8px;align-items:center}.line>input{flex:1}
 label{display:grid;gap:4px;font-size:13px;color:var(--sub)}
-input,select,textarea{font:16px "Be Vietnam Pro",sans-serif;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);width:100%}
-textarea{min-height:110px;resize:vertical}
-.post{border-top:1px solid var(--line);padding-top:14px;margin-top:14px;display:grid;gap:10px}
-.post:first-of-type{border-top:0;margin-top:0;padding-top:0}
-.ph{display:flex;justify-content:space-between;align-items:center;font-weight:600}
-.ph .x{min-height:36px;padding:0 10px;font-size:13px}
-.chk{display:flex;gap:8px;align-items:center;color:var(--ink);font-size:14px}
-.chk input{width:20px;height:20px}
-.actions{display:flex;flex-wrap:wrap;gap:10px}
-.note{font-size:13px;color:var(--sub);margin:10px 0 0}
-pre{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px;font-size:13px;max-height:220px;overflow:auto;white-space:pre-wrap}
-.toast{min-height:20px;font-size:14px;color:var(--acc)}
-@media(max-width:860px){.wrap{grid-template-columns:minmax(0,1fr)}.stage{position:static;max-width:340px;margin:auto;width:100%;order:-1}}
+input,select,textarea{font:16px "Be Vietnam Pro",sans-serif;padding:9px 11px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);color:var(--ink);width:100%}
+textarea{min-height:84px;resize:vertical}
+input[type=range]{padding:0;accent-color:var(--acc)}
+button,.btn{font:600 14px "Be Vietnam Pro",sans-serif;min-height:42px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none;white-space:nowrap}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid var(--acc2);outline-offset:2px}
+.primary{background:var(--acc);border-color:var(--acc);color:#fff}
+.chk{display:flex;gap:8px;align-items:center;color:var(--ink);font-size:14px;min-height:32px}
+.chk input{width:18px;height:18px}
+.links{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;margin-top:8px}
+.post{border:1px solid var(--line);border-radius:12px;padding:10px;display:grid;gap:8px;background:var(--panel2)}
+.post+.post{margin-top:8px}
+.ph{display:flex;justify-content:space-between;align-items:center;font-weight:600;font-size:13px;gap:8px}
+.ph .x{min-height:32px;padding:0 10px;font-size:12px}
+.posts{max-height:520px;overflow:auto;padding-right:2px}
+.note{font-size:12.5px;color:var(--sub);margin:6px 0 0}
+/* preview */
+.pv{display:grid;justify-items:center;gap:10px}
+.phone{width:min(100%,300px);aspect-ratio:9/16;border-radius:14px;overflow:hidden;position:relative;background:linear-gradient(#5a2622,#6b461a);box-shadow:0 20px 40px -18px #000c;touch-action:none;user-select:none}
+.phone video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:brightness(.92)}
+.card{position:absolute;transform:translate(-50%,-50%);cursor:grab;background:#101012;color:#f3f5f7;border-radius:calc(var(--u)*40);padding:calc(var(--u)*44);display:grid;grid-template-columns:calc(var(--u)*96) 1fr;column-gap:calc(var(--u)*28);box-shadow:0 8px 20px -8px #000c}
+.card.dragging{cursor:grabbing;outline:2px dashed #fff8}
+.card.lightc{background:#fff;color:#111}
+.av{width:calc(var(--u)*96);height:calc(var(--u)*96);border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:800;font-size:calc(var(--u)*42);grid-row:span 3}
+.who{display:flex;gap:calc(var(--u)*12);align-items:center;font-weight:600;font-size:calc(var(--u)*40);line-height:1.2}
+.who small{font-weight:400;color:#8a8a93;font-size:calc(var(--u)*38)}
+.mask{display:inline-block;width:calc(var(--u)*220);height:calc(var(--u)*30);border-radius:99px;background:#34343a}
+.lightc .mask{background:#dedee2}
+.tick{width:calc(var(--u)*30);height:calc(var(--u)*30);border-radius:50%;background:#0095f6;display:inline-block}
+.body{font-size:calc(var(--u)*50);line-height:1.38;white-space:pre-wrap;overflow-wrap:anywhere;margin-top:calc(var(--u)*10)}
+.icons{display:flex;gap:calc(var(--u)*30);color:#8a8a93;font-size:calc(var(--u)*34);margin-top:calc(var(--u)*30);align-items:center}
+.icons svg{width:calc(var(--u)*42);height:calc(var(--u)*42);stroke:currentColor;fill:none;stroke-width:2;color:inherit}
+.card .icons svg{stroke:#cfd2d8}.card.lightc .icons svg{stroke:#222}
+.pos{width:100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto;gap:8px;align-items:end}
+.pos input{padding:8px}
+.nav{display:flex;gap:8px;align-items:center;color:var(--sub);font-size:13px}
+.nav button{min-height:34px;padding:0 12px}
+.go{display:grid;grid-template-columns:1fr auto;gap:8px;width:100%}
+.go .primary{min-height:48px;font-size:16px}
+.bar{height:10px;border-radius:99px;background:var(--panel2);border:1px solid var(--line);overflow:hidden;width:100%}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--acc),#8a5bff);transition:width .4s}
+.status{display:flex;justify-content:space-between;width:100%;font-size:13px;color:var(--sub)}
+.result{display:grid;gap:8px;width:100%}
+.result a.btn{background:var(--ok);border-color:var(--ok);color:#06281b}
+.log{font:12.5px/1.6 ui-monospace,Menlo,monospace;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px;max-height:170px;overflow:auto;white-space:pre-wrap;color:var(--sub);margin:0}
+.full{padding:0 max(3vw,14px) 28px;max-width:1280px;margin:auto}
+dialog{border:1px solid var(--line);border-radius:16px;background:var(--panel);color:var(--ink);max-width:min(460px,92vw);padding:18px}
+dialog::backdrop{background:#0009}
+.toggle{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--sub)}
+@media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr)}.right{order:-1}}
+@media (prefers-reduced-motion:reduce){.bar i{transition:none}}
 </style>
 </head>
 <body>
-<header class="top">
-  <h1>Soạn video thread</h1>
-  <p>Gõ bài viết và bình luận, xem trước thẻ ngay bên cạnh, rồi bấm “Tạo video trên GitHub”. GitHub tự dựng video có giọng đọc trong 1 đến 3 phút.</p>
+<header>
+  <div class="logo" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><rect x="3" y="5" width="13" height="14" rx="3"/><path d="M16 10l5-3v10l-5-3"/><path d="M6.5 10h6M6.5 13.5h4"/></svg></div>
+  <div class="brand"><h1>Studio video thread</h1><p>Tạo video dọc từ bài viết và bình luận</p></div>
+  <div class="hright">
+    <label class="toggle"><input type="checkbox" id="dark" checked> Tối</label>
+    <button id="openSet">Cài đặt</button>
+    <a class="btn" href="https://github.com/thangtx1106-boop/threads-video-tool/releases" target="_blank" rel="noopener">Kết quả</a>
+  </div>
 </header>
+
 <main class="wrap">
-  <section>
-    <div class="panel">
+  <div class="col">
+    <section class="panel">
+      <h2>Nội dung</h2>
+      <div class="line"><input id="url" placeholder="https://www.threads.com/@ten/post/..." inputmode="url"><button id="paste">Dán link</button></div>
+      <div class="row" style="margin-top:8px">
+        <label class="chk"><input type="checkbox" id="hide"> Che tên</label>
+        <label class="chk"><input type="checkbox" id="verifiedAll"> Tích xanh bài chính</label>
+      </div>
+      <p class="note">Dán link chỉ lấy được bài chính; bình luận bạn thêm ở dưới. Xem lại nội dung trước khi tạo video.</p>
+      <div class="posts" id="posts" style="margin-top:10px"></div>
+      <div class="line" style="margin-top:10px"><button id="add">+ Thêm bình luận</button><button id="bulk">Dán nhiều bình luận</button></div>
+    </section>
+
+    <section class="panel">
+      <h2>Giọng đọc</h2>
       <div class="row">
-        <label>Tên video (tên file)<input id="title" value="luong-15-trieu"></label>
-        <label>Giọng đọc<select id="voice"><option value="vi-VN-HoaiMyNeural">Nữ, HoaiMy</option><option value="vi-VN-NamMinhNeural">Nam, NamMinh</option><option value="none">Không đọc</option></select></label>
-        <label>Tốc độ đọc<select id="rate"><option>+0%</option><option selected>+10%</option><option>+20%</option><option>+30%</option></select></label>
-        <label>Giao diện thẻ<select id="theme"><option value="dark">Tối</option><option value="light">Sáng</option></select></label>
+        <label>Giọng đọc<select id="voice"><option value="vi-VN-HoaiMyNeural">Nữ (HoaiMy)</option><option value="vi-VN-NamMinhNeural">Nam (NamMinh)</option><option value="none">Không đọc</option></select></label>
+        <label>Tốc độ<select id="speed"><option>0.9</option><option>1.0</option><option selected>1.1</option><option>1.2</option><option>1.3</option><option>1.5</option></select></label>
+        <button id="listen">Nghe thử</button>
       </div>
-      <div class="row" style="margin-top:12px">
-        <label>Video nền<input id="background" placeholder="Link file .mp4 hoặc tên file đã tải lên"></label>
-        <label>Nhạc nền<input id="music" placeholder="Link hoặc tên file .mp3"></label>
+      <label class="chk" style="margin-top:6px"><input type="checkbox" id="alt" checked> Đổi giọng nam/nữ giữa các bình luận</label>
+      <div class="row">
+        <label>Bình luận nhiều tim nhất<input type="number" id="top" min="0" max="50" value="5"></label>
+        <label>Thứ tự xuất hiện<select id="order"><option value="likes">Nhiều tim trước</option><option value="original">Giữ nguyên</option><option value="random">Ngẫu nhiên</option></select></label>
       </div>
-      <p class="note">Bỏ trống = chọn ngẫu nhiên trong các file bạn đã tải lên; ghi <b>none</b> để tắt. Muốn dùng file của mình: <a href="https://github.com/thangtx1106-boop/threads-video-tool/upload/main/assets/backgrounds" target="_blank" rel="noopener">tải video nền lên</a> hoặc <a href="https://github.com/thangtx1106-boop/threads-video-tool/upload/main/assets/music" target="_blank" rel="noopener">tải nhạc lên</a>, rồi ghi tên file vào ô. Chỉ dùng video, nhạc bạn có quyền sử dụng.</p>
-    </div>
-    <div class="panel" id="posts"></div>
-    <div class="actions" style="margin-bottom:16px"><button id="add">+ Thêm bình luận</button></div>
-    <div class="panel">
-      <div class="actions">
-        <a class="btn primary" id="go" href="#" target="_blank" rel="noopener">Tạo video trên GitHub</a>
-        <button id="copy">Sao chép kịch bản</button>
-        <a class="btn" href="https://github.com/thangtx1106-boop/threads-video-tool/releases" target="_blank" rel="noopener">Tải video về máy</a>
+      <p class="note">“Nghe thử” dùng giọng có sẵn của trình duyệt để nghe tốc độ; giọng trong video là giọng AI chọn ở trên.</p>
+    </section>
+
+    <section class="panel">
+      <h2>Video và âm thanh</h2>
+      <label>Video nền (link .mp4 hoặc tên file đã tải lên; trống = ngẫu nhiên)<input id="bg" placeholder="vd: parkour.mp4"></label>
+      <label style="margin-top:8px">Nhạc nền (link hoặc tên file; trống = ngẫu nhiên)<input id="music" placeholder="vd: nhac-vui.mp3"></label>
+      <div class="row" style="margin-top:8px">
+        <label class="chk"><input type="checkbox" id="musicOn" checked> Nhạc nền</label>
+        <label>Âm lượng nhạc: <b id="volv">25%</b><input type="range" id="vol" min="0" max="100" value="25"></label>
       </div>
-      <p class="note">Nút đỏ mở trang tạo file trên GitHub với kịch bản đã điền sẵn: chỉ cần bấm “Commit changes”. Đợi 1 đến 3 phút rồi bấm “Tải video về máy”: video mới nhất nằm trên cùng, bấm vào file .mp4 là tải thẳng về.</p>
-      <div class="toast" id="toast" aria-live="polite"></div>
-      <details><summary>Xem kịch bản</summary><pre id="out"></pre></details>
-    </div>
-  </section>
-  <aside class="stage">
-    <div class="phone" id="phone"></div>
-    <div class="nav"><button id="prev" aria-label="Thẻ trước">‹</button><span id="pos"></span><button id="next" aria-label="Thẻ sau">›</button></div>
-    <p class="note">Nội dung mẫu, sửa thoải mái. Màu nền trong video được chọn theo nội dung.</p>
-  </aside>
+      <div class="row" style="margin-top:8px">
+        <label>Hiệu ứng chuyển cảnh<select id="trans"><option value="random">Ngẫu nhiên</option><option value="fade">Mờ dần</option><option value="slide-up">Trượt lên</option><option value="slide-left">Trượt từ phải</option><option value="slide-right">Trượt từ trái</option><option value="drop">Rơi xuống</option><option value="none">Không</option></select></label>
+        <label>Giao diện thẻ<select id="theme"><option value="light">Sáng</option><option value="dark">Tối</option></select></label>
+      </div>
+      <div class="links"><a href="https://github.com/thangtx1106-boop/threads-video-tool/upload/main/assets/backgrounds" target="_blank" rel="noopener">Tải video nền lên</a><a href="https://github.com/thangtx1106-boop/threads-video-tool/upload/main/assets/music" target="_blank" rel="noopener">Tải nhạc lên</a><a href="https://github.com/thangtx1106-boop/threads-video-tool/tree/main/assets" target="_blank" rel="noopener">Xem file đã có</a></div>
+      <p class="note">Chỉ dùng video và nhạc bạn có quyền sử dụng.</p>
+    </section>
+  </div>
+
+  <div class="col right">
+    <section class="panel pv">
+      <h2 style="width:100%">Xem trước <span class="nav"><button id="prev" aria-label="Thẻ trước">‹</button><span id="idx"></span><button id="next" aria-label="Thẻ sau">›</button></span></h2>
+      <div class="phone" id="phone"><video id="bgv" muted loop playsinline hidden></video><div class="card" id="card"></div></div>
+      <div class="pos">
+        <label>X %<input type="number" id="cx" step="1" value="50"></label>
+        <label>Y %<input type="number" id="cy" step="1" value="35"></label>
+        <label>Cỡ %<input type="number" id="cs" step="1" value="80"></label>
+        <button id="reset">Đặt lại</button>
+      </div>
+      <input type="range" id="csr" min="40" max="100" value="80" aria-label="Cỡ thẻ" style="width:100%">
+      <p class="note" style="margin:0">Kéo thẻ để đổi vị trí, cuộn chuột trên thẻ (hoặc thanh trượt) để đổi cỡ.</p>
+      <div class="go"><button class="primary" id="make">Tạo video</button><button id="stop" disabled>Dừng</button></div>
+      <div class="status"><span id="stText">Sẵn sàng</span><span id="stPct"></span></div>
+      <div class="bar"><i id="barI"></i></div>
+      <div class="result" id="result"></div>
+    </section>
+  </div>
 </main>
+
+<section class="full"><div class="panel"><h2>Nhật ký xử lý <button id="clearLog" style="min-height:30px">Xóa</button></h2><pre class="log" id="log"></pre></div></section>
+
+<dialog id="setDlg">
+  <h2 style="margin-top:0">Cài đặt</h2>
+  <label>Mật khẩu trang (APP_PASSWORD đã đặt trên Vercel)<input id="pw" type="password" autocomplete="current-password"></label>
+  <p class="note" id="cfgNote"></p>
+  <div class="line" style="margin-top:12px;justify-content:flex-end"><button id="closeSet" class="primary">Lưu</button></div>
+</dialog>
+
+<dialog id="bulkDlg">
+  <h2 style="margin-top:0">Dán nhiều bình luận</h2>
+  <p class="note">Mỗi bình luận một đoạn, cách nhau bằng một dòng trống. Có thể ghi “@ten: nội dung” và “♥ 1,2K” ở cuối để đặt tên và số tim.</p>
+  <textarea id="bulkText" style="min-height:200px"></textarea>
+  <div class="line" style="margin-top:12px;justify-content:flex-end"><button id="bulkCancel">Hủy</button><button id="bulkOk" class="primary">Thêm</button></div>
+</dialog>
+
 <script>
 {
 const REPO='thangtx1106-boop/threads-video-tool';
 const COLS=['#ff6384','#ff9f40','#ffcd56','#4bc0c0','#36a2eb','#9966ff','#2ecc71','#e74c3c'];
-let posts=[
- {handle:'minh.anh.92',verified:true,time:'2 giờ',likes:'12,4K',replies:'856',text:'Lương 15 triệu ở Hà Nội thì sống thế nào cho đủ ạ? 😭 Tiền nhà 4 triệu, ăn uống 4 triệu, xăng xe điện nước thêm 1,5 triệu nữa. Cuối tháng chẳng còn đồng nào để tiết kiệm...'},
- {handle:'tuan.dev',verified:false,time:'1 giờ',likes:'3,2K',replies:'',text:'Nấu cơm mang đi làm là tiết kiệm được ngay 2 triệu bạn ạ. Mình làm 2 năm rồi, cuối năm dư được hẳn 30 triệu 💪'},
- {handle:'hoa.nguyen',verified:false,time:'45 phút',likes:'1,1K',replies:'',text:'Ở ghép với bạn đi, tiền nhà còn một nửa thôi. Hồi mới ra trường mình cũng vậy.'}
-];
-let cur=0;
 const $=id=>document.getElementById(id);
-const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-try{const saved=JSON.parse(localStorage.getItem('tvt-draft')||'null');if(saved&&saved.posts){posts=saved.posts;['title','voice','rate','theme','background','music'].forEach(k=>{if(saved[k])$(k).value=saved[k]})}}catch(e){}
-const hash=s=>{let h=0;for(const c of s)h=(h*31+c.codePointAt(0))>>>0;return h};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const FIELDS=['voice','speed','top','order','bg','music','vol','trans','theme','cx','cy','cs'];
+const CHECKS=['hide','alt','musicOn','verifiedAll','dark'];
+let posts=store.get('tvs-posts',[
+ {handle:'minh.anh.92',time:'2 giờ',likes:'12,4K',replies:'856',text:'Một câu chuyện hay bắt đầu từ những điều rất nhỏ. Hôm nay mình được một người lạ trả giúp tiền cà phê, chỉ vì mình quên ví ở nhà. Còn bạn, điều tử tế nhỏ nào khiến bạn nhớ mãi?'},
+ {handle:'tuan.dev',time:'1 giờ',likes:'3,2K',replies:'',text:'Hồi sinh viên xe mình hỏng giữa đường lúc 11 giờ đêm, một chú xe ôm đẩy giúp 2 cây số mà không lấy tiền 🥹'},
+ {handle:'hoa.nguyen',time:'45 phút',likes:'1,1K',replies:'',text:'Cô bán xôi đầu ngõ biết mình thi đại học nên cả tháng đó đều cho thêm trứng.'},
+ {handle:'khanh_linh',time:'20 phút',likes:'987',replies:'',text:'Một bạn nhỏ nhặt được ví của mình và chạy theo cả một đoạn để trả lại ✨'}
+]);
+let cur=0,running=null,logLines=store.get('tvs-log',[]);
+const saved=store.get('tvs-opts',{});
+FIELDS.forEach(k=>{if(saved[k]!=null)$(k).value=saved[k]});
+CHECKS.forEach(k=>{if(saved[k]!=null)$(k).checked=saved[k]});
+const hash=s=>{let h=0;for(const c of String(s))h=(h*31+c.codePointAt(0))>>>0;return h};
 const ico={heart:'<path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/>',chat:'<path d="M20 12a8 8 0 1 1-3.2-6.4A8 8 0 0 1 20 12zM5 20l2-3"/>',re:'<rect x="3" y="7" width="18" height="10" rx="5"/>',send:'<path d="M3 4l18 8-18 8 4-8z"/>'};
 const svg=k=>`<svg viewBox="0 0 24 24" aria-hidden="true">${ico[k]}</svg>`;
-function renderForm(){
+function log(msg){const t=new Date().toLocaleTimeString('vi-VN',{hour12:false});logLines.push(`${t}  ${msg}`);logLines=logLines.slice(-200);store.set('tvs-log',logLines);$('log').textContent=logLines.join('\n');$('log').scrollTop=1e9}
+$('log').textContent=logLines.join('\n');
+$('clearLog').onclick=()=>{logLines=[];store.set('tvs-log',[]);$('log').textContent=''};
+function applyTheme(){document.documentElement.classList.toggle('light',!$('dark').checked)}
+function parseCount(v){v=String(v||'').trim().toUpperCase().replace(/\s/g,'');const m=v.match(/^([\d.,]+)([KMN]?)/);if(!m)return 0;let n=m[1];if(m[2])n=n.replace(',','.');else n=n.replace(/[.,]/g,'');return (+n||0)*({K:1e3,N:1e3,M:1e6}[m[2]]||1)}
+function ordered(){const [main,...rest]=posts;let r=rest.filter(p=>p.text.trim());const n=+$('top').value||0;if(n>0){const keep=new Set([...r].sort((a,b)=>parseCount(b.likes)-parseCount(a.likes)).slice(0,n));r=r.filter(p=>keep.has(p))}if($('order').value==='likes')r.sort((a,b)=>parseCount(b.likes)-parseCount(a.likes));return main?[main,...r]:[]}
+function renderPosts(){
   $('posts').innerHTML=posts.map((p,i)=>`<div class="post" data-i="${i}">
-   <div class="ph"><span>${i===0?'Bài chính':'Bình luận '+i}</span>${posts.length>1?`<button class="x" data-del="${i}">Xóa</button>`:''}</div>
-   <div class="row"><label>Tên tài khoản<input data-k="handle" value="${esc(p.handle)}"></label>
-   <label>Thời gian<input data-k="time" value="${esc(p.time)}" placeholder="2 giờ"></label>
-   <label>Lượt thích<input data-k="likes" value="${esc(p.likes)}" placeholder="1,2K"></label>
-   <label>Bình luận<input data-k="replies" value="${esc(p.replies)}" placeholder="85"></label></div>
-   <label class="chk"><input type="checkbox" data-k="verified" ${p.verified?'checked':''}> Tích xanh</label>
-   <label>Nội dung<textarea data-k="text">${esc(p.text)}</textarea></label></div>`).join('');
+   <div class="ph"><span>${i===0?'Bài chính':'Bình luận '+i}</span>${i>0?`<button class="x" data-del="${i}">Xóa</button>`:''}</div>
+   <div class="row"><label>Tên<input data-k="handle" value="${esc(p.handle)}"></label><label>Thời gian<input data-k="time" value="${esc(p.time)}"></label><label>Tim<input data-k="likes" value="${esc(p.likes)}"></label>${i===0?`<label>Bình luận<input data-k="replies" value="${esc(p.replies)}"></label>`:''}</div>
+   <textarea data-k="text" aria-label="Nội dung">${esc(p.text)}</textarea></div>`).join('');
 }
 function renderCard(){
-  cur=Math.max(0,Math.min(cur,posts.length-1));
-  const p=posts[cur],h=hash(p.handle||'?'),c1=COLS[h%8],c2=COLS[(h>>3)%8];
-  const g=COLS[hash(posts[0].text)%8],g2=COLS[(hash(posts[0].text)>>4)%8];
-  $('phone').style.background=`linear-gradient(color-mix(in srgb,${g} 55%,#000),color-mix(in srgb,${g2} 55%,#000))`;
-  $('phone').classList.toggle('light-card',$('theme').value==='light');
-  $('phone').innerHTML=`<div class="card"><div class="av" style="background:linear-gradient(${c1},${c2})">${esc((p.handle||'?')[0].toUpperCase())}</div>
-   <div class="who">${esc(p.handle||'nguoidung')}${p.verified?'<span class="tick"><svg viewBox="0 0 24 24" width="10" height="10"><path d="M5 12l5 5 9-10" stroke="#fff" stroke-width="4" fill="none"/></svg></span>':''}<small>${esc(p.time)}</small></div>
+  const list=ordered();if(!list.length)return;
+  cur=Math.max(0,Math.min(cur,list.length-1));
+  const p=list[cur],h=hash(p.handle||'?'),c1=COLS[h%8],c2=COLS[(h>>>3)%8],hide=$('hide').checked;
+  const ver=cur===0&&$('verifiedAll').checked;
+  const card=$('card');
+  card.className='card'+($('theme').value==='light'?' lightc':'');
+  card.innerHTML=`${hide?'<div class="av" style="background:#8884"></div>':`<div class="av" style="background:linear-gradient(${c1},${c2})">${esc((p.handle||'?')[0].toUpperCase())}</div>`}
+   <div class="who">${hide?'<span class="mask"></span>':esc(p.handle||'nguoidung')}${ver?'<span class="tick"></span>':''}<small>${esc(p.time)}</small></div>
    <div class="body">${esc(p.text||'…')}</div>
-   <div class="icons"><span>${svg('heart')} ${esc(p.likes)}</span><span>${svg('chat')} ${esc(p.replies)}</span><span>${svg('re')}</span><span>${svg('send')}</span></div></div>`;
-  $('pos').textContent=`Thẻ ${cur+1} / ${posts.length}`;
+   <div class="icons"><span>${svg('heart')} ${esc(p.likes)}</span><span>${svg('chat')} ${esc(cur===0?p.replies:'')}</span><span>${svg('re')}</span><span>${svg('send')}</span></div>`;
+  place();
+  $('idx').textContent=`${cur+1}/${list.length}`;
+  const g=COLS[hash(posts[0].text)%8],g2=COLS[(hash(posts[0].text)>>>4)%8];
+  $('phone').style.background=`linear-gradient(color-mix(in srgb,${g} 55%,#000),color-mix(in srgb,${g2} 55%,#000))`;
 }
+function place(){
+  const pw=$('phone').clientWidth||300,cs=+$('cs').value||80;
+  const w=pw*cs/100;$('card').style.width=w+'px';$('card').style.setProperty('--u',(w/960)+'px');
+  $('card').style.left=$('cx').value+'%';$('card').style.top=$('cy').value+'%';$('csr').value=cs;
+}
+function updBg(){const v=$('bg').value.trim(),el=$('bgv');if(/^https?:\/\/.+\.(mp4|webm|mov)(\?|$)/i.test(v)){if(el.src!==v)el.src=v;el.hidden=false;el.play().catch(()=>{})}else{el.hidden=true;el.removeAttribute('src')}}
 function script(){
-  const L=['# Tạo từ trang soạn video',`title: ${$('title').value}`,`voice: ${$('voice').value}`,`rate: ${$('rate').value}`,`theme: ${$('theme').value}`];
-  const bgv=$('background').value.trim(),mu=$('music').value.trim();
-  if(bgv)L.push(`background: ${bgv}`);
-  if(mu)L.push(`music: ${mu}`);
+  const vol=$('musicOn').checked?$('vol').value:'0';
+  const rate=Math.round((+$('speed').value-1)*100);
+  const L=['# Tạo từ Studio video thread',`title: ${new Date().toISOString().slice(0,10)}`,`voice: ${$('voice').value}`,`rate: ${rate>=0?'+':''}${rate}%`,`theme: ${$('theme').value}`,
+   `card_x: ${$('cx').value}`,`card_y: ${$('cy').value}`,`card_size: ${$('cs').value}`,`hide_names: ${$('hide').checked?'yes':'no'}`,`alt_voice: ${$('alt').checked?'yes':'no'}`,
+   `music_volume: ${vol}`,`transition: ${$('trans').value}`,`top: ${$('top').value||0}`,`order: ${$('order').value}`];
+  const bg=$('bg').value.trim(),mu=$('music').value.trim();
+  if(bg)L.push(`background: ${bg}`);
+  if(!$('musicOn').checked)L.push('music: none');else if(mu)L.push(`music: ${mu}`);
   L.push('');
-  for(const p of posts){
-    if(!p.text.trim())continue;
-    L.push('---',`@${(p.handle||'nguoidung').replace(/^@/,'')}${p.verified?' ✓':''}`);
-    for(const k of ['time','likes','replies'])if(p[k])L.push(`${k}: ${p[k]}`);
-    L.push(p.text.trim(),'');
-  }
+  posts.forEach((p,i)=>{if(!p.text.trim())return;L.push('---',`@${(p.handle||'nguoidung').replace(/^@/,'').replace(/\s+/g,'_')}${i===0&&$('verifiedAll').checked?' ✓':''}`);for(const k of ['time','likes'].concat(i===0?['replies']:[]))if(p[k])L.push(`${k}: ${p[k]}`);L.push(p.text.trim().replace(/^---+$/gm,'—'),'')});
   return L.join('\n');
 }
-const slug=s=>(s||'video').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/đ/gi,'d').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'video';
-function sync(){
-  const s=script();$('out').textContent=s;
-  $('go').href=`https://github.com/${REPO}/new/main?filename=${encodeURIComponent('scripts/'+slug($('title').value)+'.txt')}&value=${encodeURIComponent(s)}`;
-  renderCard();
-  try{localStorage.setItem('tvt-draft',JSON.stringify({posts,title:$('title').value,voice:$('voice').value,rate:$('rate').value,theme:$('theme').value,background:$('background').value,music:$('music').value}))}catch(e){}
+function save(){const o={};FIELDS.forEach(k=>o[k]=$(k).value);CHECKS.forEach(k=>o[k]=$(k).checked);store.set('tvs-opts',o);store.set('tvs-posts',posts)}
+function sync(){$('volv').textContent=$('vol').value+'%';applyTheme();renderCard();save()}
+// events: posts
+$('posts').addEventListener('input',e=>{const b=e.target.closest('.post');if(!b||!e.target.dataset.k)return;posts[+b.dataset.i][e.target.dataset.k]=e.target.value;const list=ordered();const k=list.indexOf(posts[+b.dataset.i]);if(k>=0)cur=k;sync()});
+$('posts').addEventListener('focusin',e=>{const b=e.target.closest('.post');if(!b)return;const k=ordered().indexOf(posts[+b.dataset.i]);if(k>=0&&k!==cur){cur=k;renderCard()}});
+$('posts').addEventListener('click',e=>{const d=e.target.dataset.del;if(d!==undefined){posts.splice(+d,1);renderPosts();sync()}});
+$('add').onclick=()=>{posts.push({handle:'nguoi.binh.luan',time:'',likes:'',replies:'',text:''});renderPosts();sync();const t=$('posts').querySelectorAll('textarea');t[t.length-1].focus()};
+$('bulk').onclick=()=>{$('bulkText').value='';$('bulkDlg').showModal()};
+$('bulkCancel').onclick=()=>$('bulkDlg').close();
+$('bulkOk').onclick=()=>{let n=0;for(let chunk of $('bulkText').value.split(/\n\s*\n/)){chunk=chunk.trim();if(!chunk)continue;let handle='nguoi.dung'+(posts.length),likes='';const lm=chunk.match(/(?:♥|❤️?|tim)\s*([\d.,]+\s*[KkMm]?)\s*$/);if(lm){likes=lm[1].trim();chunk=chunk.slice(0,lm.index).trim()}const hm=chunk.match(/^@?([\w.]+)\s*:\s*([\s\S]+)$/);if(hm){handle=hm[1];chunk=hm[2].trim()}posts.push({handle,time:'',likes,replies:'',text:chunk});n++}$('bulkDlg').close();renderPosts();sync();log(`Đã thêm ${n} bình luận`)};
+FIELDS.concat(CHECKS).forEach(k=>$(k).addEventListener('input',()=>{if(k==='bg')updBg();sync()}));
+$('csr').addEventListener('input',()=>{$('cs').value=$('csr').value;sync()});
+$('reset').onclick=()=>{$('cx').value=50;$('cy').value=35;$('cs').value=80;sync()};
+$('prev').onclick=()=>{cur--;renderCard()};$('next').onclick=()=>{cur++;renderCard()};
+// drag + wheel
+{let drag=null;const card=$('card'),ph=$('phone');
+ card.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,cx:+$('cx').value,cy:+$('cy').value};card.setPointerCapture(e.pointerId);card.classList.add('dragging')});
+ card.addEventListener('pointermove',e=>{if(!drag)return;const r=ph.getBoundingClientRect();$('cx').value=Math.round(Math.min(100,Math.max(0,drag.cx+(e.clientX-drag.x)/r.width*100)));$('cy').value=Math.round(Math.min(100,Math.max(0,drag.cy+(e.clientY-drag.y)/r.height*100)));place()});
+ const end=()=>{if(drag){drag=null;card.classList.remove('dragging');save()}};card.addEventListener('pointerup',end);card.addEventListener('pointercancel',end);
+ ph.addEventListener('wheel',e=>{e.preventDefault();$('cs').value=Math.min(100,Math.max(40,(+$('cs').value)+(e.deltaY<0?2:-2)));place();save()},{passive:false});
+ new ResizeObserver(()=>place()).observe(ph);}
+// listen
+$('listen').onclick=()=>{try{const ss=window.speechSynthesis;ss.cancel();const p=ordered()[cur]||posts[0];const u=new SpeechSynthesisUtterance(p.text.slice(0,200));u.lang='vi-VN';u.rate=+$('speed').value;const v=ss.getVoices().find(v=>v.lang&&v.lang.startsWith('vi'));if(v)u.voice=v;else log('Trình duyệt không có giọng tiếng Việt để nghe thử');ss.speak(u)}catch(e){log('Trình duyệt không hỗ trợ nghe thử')}};
+// settings + API
+const pw=()=>store.get('tvs-pw','');
+let apiReady=false;
+fetch('/api/config').then(r=>r.json()).then(j=>{apiReady=!!j.ready;$('cfgNote').textContent=apiReady?'Máy chủ đã sẵn sàng tạo video trực tiếp.':'Máy chủ chưa được cài (thiếu GITHUB_TOKEN, APP_PASSWORD). Nút Tạo video sẽ mở GitHub để bạn bấm Commit.'}).catch(()=>{$('cfgNote').textContent='Không kết nối được máy chủ; nút Tạo video sẽ mở GitHub.'});
+$('openSet').onclick=()=>{$('pw').value=pw();$('setDlg').showModal()};
+$('closeSet').onclick=()=>{store.set('tvs-pw',$('pw').value);$('setDlg').close()};
+async function api(path,opt={}){const r=await fetch(path,{...opt,headers:{'Content-Type':'application/json','x-app-key':pw(),...(opt.headers||{})}});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.message||('Lỗi '+r.status));return j}
+$('paste').onclick=async()=>{
+  let u=$('url').value.trim();
+  if(!u){try{u=(await navigator.clipboard.readText()).trim();$('url').value=u}catch(e){}}
+  if(!u)return log('Hãy dán link bài Threads vào ô');
+  if(!apiReady)return log('Cần cài máy chủ (Cài đặt) để lấy nội dung từ link. Tạm thời hãy dán nội dung bằng tay.');
+  log('Đang lấy nội dung từ link...');
+  try{const j=await api('/api/threads?url='+encodeURIComponent(u));posts[0]={...posts[0],handle:j.handle,text:j.text};renderPosts();cur=0;sync();log('Đã lấy bài chính của @'+j.handle)}catch(e){log('Không lấy được: '+e.message)}
+};
+function setProgress(p,text){$('barI').style.width=p+'%';$('stPct').textContent=p?Math.round(p)+'%':'';if(text)$('stText').textContent=text}
+const STEP_VI={'Tạo video':'Tạo giọng đọc và ghép video','Cài đặt':'Cài đặt công cụ','Run actions/checkout@v4':'Lấy mã nguồn','Run actions/setup-python@v5':'Chuẩn bị Python'};
+$('make').onclick=async()=>{
+  const s=script();
+  if(!posts[0]||!posts[0].text.trim())return log('Bài chính đang trống');
+  if(!apiReady||!pw()){
+    const slug='web-'+new Date().toISOString().replace(/\D/g,'').slice(2,12);
+    log(apiReady?'Chưa nhập mật khẩu (Cài đặt). Mở GitHub để tạo video...':'Mở GitHub: bấm “Commit changes” để tạo video.');
+    window.open(`https://github.com/${REPO}/new/main?filename=${encodeURIComponent('scripts/'+slug+'.txt')}&value=${encodeURIComponent(s)}`,'_blank');
+    return;
+  }
+  $('make').disabled=true;$('stop').disabled=false;$('result').innerHTML='';setProgress(3,'Đang gửi yêu cầu...');
+  try{
+    const {job}=await api('/api/render',{method:'POST',body:JSON.stringify({script:s})});
+    log('Đã gửi yêu cầu, mã '+job);running={job,seen:new Set(),t0:Date.now()};poll();
+  }catch(e){log('Lỗi: '+e.message);done('Lỗi')}
+};
+function done(text){$('make').disabled=false;$('stop').disabled=true;if(running&&running.timer)clearTimeout(running.timer);running=null;if(text)$('stText').textContent=text}
+$('stop').onclick=async()=>{if(!running)return;const job=running.job;done('Đã dừng');setProgress(0);try{await api('/api/cancel',{method:'POST',body:JSON.stringify({job})});log('Đã dừng lần chạy')}catch(e){log('Đã dừng theo dõi ('+e.message+')')}};
+async function poll(){
+  if(!running)return;const R=running;
+  try{
+    const j=await api('/api/status?job='+R.job);
+    if(running!==R)return;
+    const steps=j.steps||[];const total=Math.max(steps.length,7);const fin=steps.filter(s=>s.status==='completed').length;
+    for(const st of steps){const key=st.name+st.status;if(st.status!=='queued'&&!R.seen.has(key)){R.seen.add(key);log((st.status==='completed'?'✓ ':'… ')+(STEP_VI[st.name]||st.name)+(st.conclusion&&st.conclusion!=='success'&&st.status==='completed'?' ('+st.conclusion+')':''))}}
+    if(j.state==='queued'||!steps.length)setProgress(5,'Đang chờ máy GitHub...');
+    else if(j.state!=='completed'){const active=steps.find(s=>s.status==='in_progress');setProgress(8+fin/total*88,active?(STEP_VI[active.name]||active.name):'Đang xử lý...')}
+    if(j.state==='completed'){
+      if(j.conclusion==='success'&&j.files.length){
+        setProgress(100,'Hoàn tất');const sec=Math.round((Date.now()-R.t0)/1000);log(`Đã tạo video sau ${sec} giây`);
+        $('result').innerHTML=j.files.filter(f=>f.name.endsWith('.mp4')).map(f=>`<a class="btn" href="${esc(f.url)}">⬇ Tải ${esc(f.name)} (${(f.size/1048576).toFixed(1)} MB)</a>`).join('')+`<p class="note">Link tải có hạn vài phút. Hết hạn thì vào “Kết quả”.</p>`;
+        done('Hoàn tất');return;
+      }
+      if(j.conclusion==='success'){R.timer=setTimeout(poll,3000);return}
+      log('Lần chạy lỗi: '+j.conclusion+' · '+j.url);done('Lỗi');setProgress(0);return;
+    }
+  }catch(e){log('Lỗi kiểm tra: '+e.message)}
+  if(running===R){if(Date.now()-R.t0>20*60e3){log('Quá 20 phút, dừng theo dõi');done('Quá lâu');return}R.timer=setTimeout(poll,4000)}
 }
-$('posts').addEventListener('input',e=>{const box=e.target.closest('.post');if(!box||!e.target.dataset.k)return;const i=+box.dataset.i,k=e.target.dataset.k;posts[i][k]=e.target.type==='checkbox'?e.target.checked:e.target.value;cur=i;sync()});
-$('posts').addEventListener('focusin',e=>{const box=e.target.closest('.post');if(box&&+box.dataset.i!==cur){cur=+box.dataset.i;renderCard()}});
-$('posts').addEventListener('click',e=>{const d=e.target.dataset.del;if(d!==undefined){posts.splice(+d,1);renderForm();sync()}});
-$('add').addEventListener('click',()=>{posts.push({handle:'nguoi.binh.luan',verified:false,time:'',likes:'',replies:'',text:''});cur=posts.length-1;renderForm();sync();document.querySelector(`.post[data-i="${cur}"] textarea`).focus()});
-['title','voice','rate','theme','background','music'].forEach(id=>$(id).addEventListener('input',sync));
-$('prev').addEventListener('click',()=>{cur--;renderCard()});
-$('next').addEventListener('click',()=>{cur++;renderCard()});
-document.addEventListener('keydown',e=>{if(e.target.matches('input,textarea,select'))return;if(e.key==='ArrowLeft'){cur--;renderCard()}if(e.key==='ArrowRight'){cur++;renderCard()}});
-$('copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(script());$('toast').textContent='Đã sao chép kịch bản.'}catch(e){$('toast').textContent='Trình duyệt chặn sao chép, hãy mở “Xem kịch bản” và chép tay.'}});
-renderForm();sync();
+renderPosts();updBg();sync();
 }
 </script>
 </body>

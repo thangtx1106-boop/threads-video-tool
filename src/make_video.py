@@ -56,10 +56,21 @@ class Script:
     theme: str = "dark"
     background: str = ""
     music: str = ""
+    card_x: str = "50"  # tâm thẻ theo % chiều ngang
+    card_y: str = "50"  # tâm thẻ theo % chiều dọc
+    card_size: str = "89"  # bề rộng thẻ theo % khung hình
+    hide_names: str = "no"
+    alt_voice: str = "no"  # đổi giọng giữa các bình luận
+    voice2: str = ""
+    music_volume: str = "25"  # %
+    transition: str = "random"  # random | fade | slide-up | slide-left | slide-right | drop | none
+    top: str = "0"  # chỉ lấy N bình luận nhiều tim nhất (0 = tất cả)
+    order: str = "original"  # original | likes | random
     posts: list[Post] = field(default_factory=list)
 
 
-HEADER_KEYS = {"title", "voice", "rate", "theme", "background", "music"}
+HEADER_KEYS = {"title", "voice", "rate", "theme", "background", "music", "card_x", "card_y", "card_size",
+               "hide_names", "alt_voice", "voice2", "music_volume", "transition", "top", "order"}
 POST_KEYS = {"likes", "replies", "time", "verified", "avatar", "speak", "name"}
 
 
@@ -354,7 +365,46 @@ def draw_icon_send(d, x, y, s, col, w=4):
     d.polygon([(x, y + s * 0.1), (x + s, y + s * 0.5), (x, y + s * 0.9), (x + s * 0.2, y + s * 0.5)], outline=col, width=w)
 
 
-def render_card(p: Post, theme: str, card_w: int = 960, max_h: int = 1500, is_reply: bool = False) -> Image.Image:
+def truthy(v) -> bool:
+    return str(v).strip().lower() in ("1", "true", "yes", "y", "co", "có", "x", "on")
+
+
+def parse_count(v: str) -> float:
+    """'12,4K' -> 12400, '1.2M' -> 1200000, '856' -> 856."""
+    v = (v or "").strip().upper().replace(" ", "")
+    m = re.match(r"^([\d.,]+)([KMN]?)", v)
+    if not m:
+        return 0
+    num, unit = m.group(1), m.group(2)
+    if unit:
+        num = num.replace(",", ".")
+    else:
+        num = num.replace(",", "").replace(".", "")
+    try:
+        x = float(num)
+    except ValueError:
+        return 0
+    return x * {"K": 1e3, "N": 1e3, "M": 1e6}.get(unit, 1)
+
+
+def select_posts(sc: Script) -> list[Post]:
+    """Bài chính luôn đứng đầu; bình luận lọc top N theo tim và sắp xếp."""
+    if not sc.posts:
+        return []
+    main, replies = sc.posts[0], list(sc.posts[1:])
+    n = int(float(sc.top or 0))
+    if n > 0:
+        keep = sorted(replies, key=lambda p: parse_count(p.likes), reverse=True)[:n]
+        replies = [p for p in replies if p in keep]
+    if sc.order == "likes":
+        replies.sort(key=lambda p: parse_count(p.likes), reverse=True)
+    elif sc.order == "random":
+        random.shuffle(replies)
+    return [main] + replies
+
+
+def render_card(p: Post, theme: str, card_w: int = 960, max_h: int = 1500, is_reply: bool = False,
+                hide_name: bool = False) -> Image.Image:
     th = THEMES.get(theme, THEMES["dark"])
     pad = 44
     av = 96
@@ -372,14 +422,21 @@ def render_card(p: Post, theme: str, card_w: int = 960, max_h: int = 1500, is_re
     card = Image.new("RGBA", (card_w, total), (0, 0, 0, 0))
     d = ImageDraw.Draw(card)
     d.rounded_rectangle((0, 0, card_w - 1, total - 1), radius=40, fill=th["card"])
-    card.alpha_composite(make_avatar(p, av), (pad, pad))
+    if hide_name:
+        d.ellipse((pad, pad, pad + av, pad + av), fill=th["line"])
+    else:
+        card.alpha_composite(make_avatar(p, av), (pad, pad))
 
     # tên + tích + thời gian
     fb = font("bold", 40)
-    name = p.handle if not p.name else p.handle
+    name = p.handle
     x = text_x
-    draw_rich(card, (x, pad), name, fb, 40, th["text"])
-    x += text_width(name, fb, 40) + 12
+    if hide_name:
+        d.rounded_rectangle((x, pad + 8, x + 220, pad + 40), radius=16, fill=th["line"])
+        x += 232
+    else:
+        draw_rich(card, (x, pad), name, fb, 40, th["text"])
+        x += text_width(name, fb, 40) + 12
     if p.verified:
         cy = pad + 25
         d.ellipse((x, cy - 15, x + 30, cy + 15), fill=th["accent"])
@@ -556,16 +613,31 @@ def gradient_bg(path: Path, seed: str):
     small.resize((W, H), Image.BICUBIC).save(path)
 
 
+TRANSITIONS = ["fade", "slide-up", "slide-left", "slide-right", "drop", "none"]
+
+
 def build_video(sc: Script, out_path: Path, keep_tmp: bool = False):
     if not sc.posts:
         raise SystemExit("Kịch bản không có bài viết nào.")
     tmp = Path(tempfile.mkdtemp(prefix="tvid_"))
-    print(f"[i] {len(sc.posts)} thẻ, giọng {sc.voice}, thư mục tạm {tmp}")
+    print(f"[i] {len(select_posts(sc))} thẻ, giọng {sc.voice}, thư mục tạm {tmp}")
 
     # 1) ảnh thẻ + giọng đọc
     segs = []
-    for i, p in enumerate(sc.posts):
-        card = render_card(p, sc.theme, is_reply=i > 0)
+    posts = select_posts(sc)
+    hide = truthy(sc.hide_names)
+    size_pct = min(100.0, max(30.0, float(sc.card_size or 89)))
+    target_w = int(W * size_pct / 100)
+    voice2 = sc.voice2 or ("vi-VN-NamMinhNeural" if "HoaiMy" in sc.voice else "vi-VN-HoaiMyNeural")
+    for i, p in enumerate(posts):
+        card = render_card(p, sc.theme, is_reply=i > 0, hide_name=hide)
+        # card đã có lề bóng 40px mỗi bên; co giãn theo bề rộng mong muốn
+        scale = (target_w + 80 * target_w / 960) / card.width
+        if abs(scale - 1) > 0.01:
+            card = card.resize((int(card.width * scale), int(card.height * scale)), Image.LANCZOS)
+        if card.height > H - 40:
+            r = (H - 40) / card.height
+            card = card.resize((int(card.width * r), H - 40), Image.LANCZOS)
         cpath = tmp / f"card_{i:03d}.png"
         card.save(cpath)
         apath = tmp / f"voice_{i:03d}.mp3"
@@ -573,7 +645,8 @@ def build_video(sc: Script, out_path: Path, keep_tmp: bool = False):
         if sc.voice.lower() in ("none", "off", "khong", "không"):
             make_silence(apath, reading_time(p.text))
         else:
-            tts_with_fallback(speech, sc.voice, sc.rate, apath)
+            v = voice2 if (truthy(sc.alt_voice) and i % 2 == 1) else sc.voice
+            tts_with_fallback(speech, v, sc.rate, apath)
         dur = duration(apath) + 0.6
         segs.append((cpath, apath, dur, card.size))
         print(f"    thẻ {i + 1}: {dur:.1f}s")
@@ -585,7 +658,7 @@ def build_video(sc: Script, out_path: Path, keep_tmp: bool = False):
     inputs: list[str] = []
     if bg is None:
         gp = tmp / "bg.png"
-        gradient_bg(gp, sc.title or sc.posts[0].text)
+        gradient_bg(gp, sc.posts[0].text)
         inputs += ["-loop", "1", "-framerate", str(FPS), "-t", f"{total:.2f}", "-i", str(gp)]
         bg_chain = "[0:v]scale=%d:%d,setsar=1[bg]" % (W, H)
     elif bg.suffix.lower() in (".jpg", ".jpeg", ".png"):
@@ -605,12 +678,28 @@ def build_video(sc: Script, out_path: Path, keep_tmp: bool = False):
         idx = 1 + i
         inputs += ["-loop", "1", "-framerate", str(FPS), "-t", f"{dur + 0.5:.2f}", "-i", str(cpath)]
         t0, t1 = t, t + dur
-        filters.append(f"[{idx}:v]format=rgba,fade=t=in:st=0:d=0.25:alpha=1,setpts=PTS+{t0:.3f}/TB[c{i}]")
-        x = (W - cw) // 2
-        ybase = (H - ch) // 2
-        y_expr = f"{ybase}+40*max(0\\,1-(t-{t0:.3f})/0.25)"
+        fade = "" if sc.transition == "none" else "fade=t=in:st=0:d=0.3:alpha=1,"
+        filters.append(f"[{idx}:v]format=rgba,{fade}setpts=PTS+{t0:.3f}/TB[c{i}]")
+        cx = W * float(sc.card_x or 50) / 100
+        cy = H * float(sc.card_y or 50) / 100
+        x = int(min(max(cx - cw / 2, -40), W - cw + 40))
+        ybase = int(min(max(cy - ch / 2, -40), H - ch + 40))
+        tr = sc.transition if sc.transition in TRANSITIONS else "random"
+        if tr == "random":
+            tr = random.choice(TRANSITIONS[:-1])
+        k = f"max(0\\,1-(t-{t0:.3f})/0.35)"  # 1 -> 0 trong 0.35s đầu
+        k2 = f"({k}*{k})"
+        x_expr, y_expr = str(x), str(ybase)
+        if tr == "slide-up":
+            y_expr = f"{ybase}+120*{k2}"
+        elif tr == "drop":
+            y_expr = f"{ybase}-160*{k2}"
+        elif tr == "slide-left":
+            x_expr = f"{x}+{W}*{k2}"
+        elif tr == "slide-right":
+            x_expr = f"{x}-{W}*{k2}"
         filters.append(
-            f"[{last}][c{i}]overlay=x={x}:y='{y_expr}':enable='between(t,{t0:.3f},{t1:.3f})':eof_action=pass[v{i}]"
+            f"[{last}][c{i}]overlay=x='{x_expr}':y='{y_expr}':enable='between(t,{t0:.3f},{t1:.3f})':eof_action=pass[v{i}]"
         )
         last = f"v{i}"
         t = t1
@@ -633,7 +722,7 @@ def build_video(sc: Script, out_path: Path, keep_tmp: bool = False):
     if music is not None:
         inputs += ["-stream_loop", "-1", "-i", str(music)]
         midx = n_img + len(segs)
-        filters.append(f"[{midx}:a]aresample=44100,volume=0.12,afade=t=out:st={max(0, total - 1.5):.2f}:d=1.5[bgm]")
+        filters.append(f"[{midx}:a]aresample=44100,volume={max(0.0, min(100.0, float(sc.music_volume or 25))) / 100 * 0.5:.3f},afade=t=out:st={max(0, total - 1.5):.2f}:d=1.5[bgm]")
         filters.append("[voice][bgm]amix=inputs=2:normalize=0:duration=first[aout]")
         aout = "[aout]"
     else:
@@ -669,10 +758,17 @@ def main():
     ap.add_argument("--theme", choices=list(THEMES))
     ap.add_argument("--background")
     ap.add_argument("--music")
+    ap.add_argument("--set", action="append", default=[], metavar="KEY=VALUE",
+                    help="ghi đè tùy chọn kịch bản, vd --set card_y=35 --set hide_names=yes")
+    ap.add_argument("--script-b64", help="nội dung kịch bản mã hóa base64 (dùng cho web)")
     ap.add_argument("--keep-tmp", action="store_true")
     a = ap.parse_args()
 
-    if a.script:
+    if a.script_b64:
+        import base64
+
+        sc = parse_script(base64.b64decode(a.script_b64).decode("utf-8"))
+    elif a.script:
         sc = parse_script(Path(a.script).read_text(encoding="utf-8"))
     elif a.url:
         sc = fetch_threads_post(a.url)
@@ -694,6 +790,11 @@ def main():
         v = getattr(a, k)
         if v:
             setattr(sc, k, v)
+    for kv in a.set:
+        if "=" in kv:
+            k, v = kv.split("=", 1)
+            if k.strip() in HEADER_KEYS:
+                setattr(sc, k.strip(), v.strip())
     build_video(sc, Path(a.out), keep_tmp=a.keep_tmp)
 
 
