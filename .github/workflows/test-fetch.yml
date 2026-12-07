@@ -33,4 +33,4 @@ jobs:
             )
           fi
           echo "URL=$URL"
-          python src/threads_fetch.py "$URL" | head -c 4000
+          python src/threads_fetch.py "$URL" --debug | head -80

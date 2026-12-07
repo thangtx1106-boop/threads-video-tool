@@ -84,6 +84,7 @@ def to_post(p: dict) -> dict | None:
         "likes_n": int(p.get("like_count") or 0),
         "replies": fmt_count(info.get("direct_reply_count")),
         "time": fmt_age(p.get("taken_at")),
+        "reply_to": ((info.get("reply_to_author") or {}).get("username") or ""),
     }
 
 
@@ -182,4 +183,11 @@ if __name__ == "__main__":
     if "--login" in sys.argv:
         login()
     else:
-        print(json.dumps(fetch(sys.argv[1]), ensure_ascii=False, indent=1))
+        if "--debug" in sys.argv:
+            import builtins
+            r = fetch(sys.argv[1])
+            for q in [r["main"]] + r["replies"]:
+                if q:
+                    print(q["code"], q["handle"], "->", q["reply_to"], q["likes_n"], q["text"][:50].replace("\n", " "))
+        else:
+            print(json.dumps(fetch(sys.argv[1]), ensure_ascii=False, indent=1))
