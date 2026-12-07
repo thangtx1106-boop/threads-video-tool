@@ -1,4 +1,4 @@
-"""Tải font Be Vietnam Pro và Noto Color Emoji vào assets/fonts (chạy một lần)."""
+"""Tải font Be Vietnam Pro vào assets/fonts (chạy một lần). Emoji dùng font có sẵn của Windows."""
 import urllib.request
 from pathlib import Path
 
@@ -7,7 +7,6 @@ D.mkdir(parents=True, exist_ok=True)
 FILES = {
     "BeVietnamPro-Regular.ttf": "https://github.com/google/fonts/raw/main/ofl/bevietnampro/BeVietnamPro-Regular.ttf",
     "BeVietnamPro-SemiBold.ttf": "https://github.com/google/fonts/raw/main/ofl/bevietnampro/BeVietnamPro-SemiBold.ttf",
-    "NotoColorEmoji.ttf": "https://github.com/googlefonts/noto-emoji/raw/main/fonts/NotoColorEmoji.ttf",
 }
 for name, url in FILES.items():
     f = D / name

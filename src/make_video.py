@@ -189,6 +189,7 @@ FONT_CANDIDATES = {
     ],
     "emoji": [
         ROOT / "assets/fonts/NotoColorEmoji.ttf",
+        "C:/Windows/Fonts/seguiemj.ttf",
         "/usr/share/fonts/truetype/noto/NotoColorEmoji.ttf",
         "/usr/share/fonts/noto/NotoColorEmoji.ttf",
     ],

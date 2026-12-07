@@ -111,7 +111,20 @@ def parse_blobs(blobs: list[str], url: str, meta: dict | None = None, dom: list 
     hm = re.search(r"/@([\w.]+)", url)
     author = hm.group(1) if hm else ""
     main = next((p for p in posts if code and p["code"] == code), None)
+    norm = lambda t: re.sub(r"\s+", " ", t or "").strip()[:60]
     if main is None and meta and meta.get("text"):
+        # link /share/ không đổi sang /post/: tìm bài có nội dung trùng thẻ meta
+        main = next((p for p in posts if norm(p["text"]) and norm(p["text"]) == norm(meta["text"])), None)
+    if main is None and posts:
+        # bài được nhiều người trả lời nhất là bài chính
+        from collections import Counter
+
+        top = Counter(p["reply_to"] for p in posts if p["reply_to"]).most_common(1)
+        if top:
+            main = next((p for p in posts if p["handle"] == top[0][0] and not p["reply_to"]), None)
+    if main is None and meta and meta.get("text"):
+        if not author and dom:
+            author = dom[0].get("handle") or ""
         main = {"id": "meta", "code": code, "handle": author or "nguoidung", "verified": False, "text": meta["text"],
                 "likes": "", "likes_n": 0, "replies": "", "time": "", "reply_to": ""}
     if main is None:
@@ -122,7 +135,8 @@ def parse_blobs(blobs: list[str], url: str, meta: dict | None = None, dom: list 
                and p["handle"] != main["handle"]]
     source = "json"
     if not replies and dom:
-        replies = [d for d in dom if d.get("handle") and d.get("text") and d["text"] != main["text"]]
+        replies = [d for d in dom if d.get("handle") and d.get("text") and norm(d["text"]) != norm(main["text"])
+                   and d["handle"] != main["handle"]]
         source = "dom"
     return {"main": main, "replies": replies, "source": source if replies else "main-only"}
 
