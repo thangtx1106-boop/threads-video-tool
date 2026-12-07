@@ -174,14 +174,19 @@ FONT_CANDIDATES = {
         ROOT / "assets/fonts/BeVietnamPro-Regular.ttf",
         "/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf",
         "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+        "C:/Windows/Fonts/segoeui.ttf",
+        "C:/Windows/Fonts/arial.ttf",
     ],
     "bold": [
         ROOT / "assets/fonts/BeVietnamPro-SemiBold.ttf",
         ROOT / "assets/fonts/BeVietnamPro-Bold.ttf",
         "/usr/share/fonts/truetype/noto/NotoSans-Bold.ttf",
         "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+        "C:/Windows/Fonts/segoeuib.ttf",
+        "C:/Windows/Fonts/arialbd.ttf",
     ],
     "emoji": [
+        ROOT / "assets/fonts/NotoColorEmoji.ttf",
         "/usr/share/fonts/truetype/noto/NotoColorEmoji.ttf",
         "/usr/share/fonts/noto/NotoColorEmoji.ttf",
     ],
@@ -532,8 +537,23 @@ def clean_for_speech(text: str) -> str:
     return t or "..."
 
 
+def ffmpeg_bin() -> str:
+    """ffmpeg trong PATH, hoặc bản đóng gói sẵn của imageio-ffmpeg (Windows không cần cài)."""
+    exe = os.environ.get("FFMPEG") or shutil.which("ffmpeg")
+    if exe:
+        return exe
+    try:
+        import imageio_ffmpeg
+
+        return imageio_ffmpeg.get_ffmpeg_exe()
+    except Exception:
+        raise SystemExit("Không tìm thấy ffmpeg. Chạy: pip install imageio-ffmpeg")
+
+
 def run(cmd: list[str]):
-    r = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    if cmd and cmd[0] == "ffmpeg":
+        cmd = [ffmpeg_bin(), *cmd[1:]]
+    r = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace")
     if r.returncode != 0:
         sys.stderr.write(r.stderr[-3000:])
         raise SystemExit(f"Lệnh lỗi: {' '.join(cmd[:4])} ...")
@@ -541,8 +561,13 @@ def run(cmd: list[str]):
 
 
 def duration(path: Path) -> float:
-    out = run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "json", str(path)])
-    return float(json.loads(out)["format"]["duration"])
+    # đọc "Duration: 00:00:03.12" từ ffmpeg -i (không cần ffprobe)
+    r = subprocess.run([ffmpeg_bin(), "-hide_banner", "-i", str(path)], stdout=subprocess.PIPE,
+                       stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace")
+    m = re.search(r"Duration:\s*(\d+):(\d+):([\d.]+)", r.stderr)
+    if not m:
+        raise SystemExit(f"Không đọc được độ dài của {path}")
+    return int(m.group(1)) * 3600 + int(m.group(2)) * 60 + float(m.group(3))
 
 
 def resolve_asset(value: str, folder: str, exts: tuple[str, ...]) -> Path | None:
@@ -748,6 +773,10 @@ def build_video(sc: Script, out_path: Path, keep_tmp: bool = False):
 
 
 def main():
+    try:
+        sys.stdout.reconfigure(encoding="utf-8", line_buffering=True)
+    except Exception:
+        pass
     ap = argparse.ArgumentParser(description="Tạo video dọc từ kịch bản dạng thread")
     ap.add_argument("script", nargs="?", help="file kịch bản .txt")
     ap.add_argument("--url", help="link bài Threads (chỉ lấy bài chính)")

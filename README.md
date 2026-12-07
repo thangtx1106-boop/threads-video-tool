@@ -55,7 +55,13 @@ Nội dung bình luận thứ nhất.
 - Bỏ video nền (`.mp4`) hoặc ảnh vào `assets/backgrounds/`, nhạc (`.mp3`) vào `assets/music/`. Tool tự chọn ngẫu nhiên và tự cắt về khung dọc.
 - Chỉ dùng video/nhạc bạn có quyền sử dụng.
 
-## Chạy trên máy (tùy chọn)
+## Chạy trên máy tính (localhost)
+Windows: bấm đúp **start.bat**. Lần đầu tool tự cài thư viện và font (cần có Python 3.10 trở lên), rồi mở http://localhost:8765 trong trình duyệt.
+Video lưu ở thư mục `out/`. Video nền bỏ vào `assets/backgrounds/`, nhạc vào `assets/music/`.
+
+Máy khác: `pip install -r requirements.txt` rồi `python server.py`.
+
+## Chạy bằng dòng lệnh (tùy chọn)
 ```bash
 pip install -r requirements.txt   # cần ffmpeg
 python src/make_video.py scripts/vi-du.txt -o out/vi-du.mp4

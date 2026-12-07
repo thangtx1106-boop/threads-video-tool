@@ -86,7 +86,7 @@ dialog::backdrop{background:#0009}
   <div class="hright">
     <label class="toggle"><input type="checkbox" id="dark" checked> Tối</label>
     <button id="openSet">Cài đặt</button>
-    <a class="btn" href="https://github.com/thangtx1106-boop/threads-video-tool/releases" target="_blank" rel="noopener">Kết quả</a>
+    <a class="btn" id="results" href="https://github.com/thangtx1106-boop/threads-video-tool/releases" target="_blank" rel="noopener">Kết quả</a>
   </div>
 </header>
 
@@ -121,8 +121,8 @@ dialog::backdrop{background:#0009}
 
     <section class="panel">
       <h2>Video và âm thanh</h2>
-      <label>Video nền (link .mp4 hoặc tên file đã tải lên; trống = ngẫu nhiên)<input id="bg" placeholder="vd: parkour.mp4"></label>
-      <label style="margin-top:8px">Nhạc nền (link hoặc tên file; trống = ngẫu nhiên)<input id="music" placeholder="vd: nhac-vui.mp3"></label>
+      <label>Video nền (link .mp4 hoặc tên file đã tải lên; trống = ngẫu nhiên)<input id="bg" placeholder="vd: parkour.mp4" list="bgList"></label><datalist id="bgList"></datalist>
+      <label style="margin-top:8px">Nhạc nền (link hoặc tên file; trống = ngẫu nhiên)<input id="music" placeholder="vd: nhac-vui.mp3" list="muList"></label><datalist id="muList"></datalist>
       <div class="row" style="margin-top:8px">
         <label class="chk"><input type="checkbox" id="musicOn" checked> Nhạc nền</label>
         <label>Âm lượng nhạc: <b id="volv">25%</b><input type="range" id="vol" min="0" max="100" value="25"></label>
@@ -131,7 +131,7 @@ dialog::backdrop{background:#0009}
         <label>Hiệu ứng chuyển cảnh<select id="trans"><option value="random">Ngẫu nhiên</option><option value="fade">Mờ dần</option><option value="slide-up">Trượt lên</option><option value="slide-left">Trượt từ phải</option><option value="slide-right">Trượt từ trái</option><option value="drop">Rơi xuống</option><option value="none">Không</option></select></label>
         <label>Giao diện thẻ<select id="theme"><option value="light">Sáng</option><option value="dark">Tối</option></select></label>
       </div>
-      <div class="links"><a href="https://github.com/thangtx1106-boop/threads-video-tool/upload/main/assets/backgrounds" target="_blank" rel="noopener">Tải video nền lên</a><a href="https://github.com/thangtx1106-boop/threads-video-tool/upload/main/assets/music" target="_blank" rel="noopener">Tải nhạc lên</a><a href="https://github.com/thangtx1106-boop/threads-video-tool/tree/main/assets" target="_blank" rel="noopener">Xem file đã có</a></div>
+      <p class="note" id="localNote" hidden>Đang chạy trên máy: bỏ video vào thư mục <b>assets\backgrounds</b>, nhạc vào <b>assets\music</b> cạnh tool, rồi tải lại trang để chọn.</p><div class="links" id="ghLinks"><a href="https://github.com/thangtx1106-boop/threads-video-tool/upload/main/assets/backgrounds" target="_blank" rel="noopener">Tải video nền lên</a><a href="https://github.com/thangtx1106-boop/threads-video-tool/upload/main/assets/music" target="_blank" rel="noopener">Tải nhạc lên</a><a href="https://github.com/thangtx1106-boop/threads-video-tool/tree/main/assets" target="_blank" rel="noopener">Xem file đã có</a></div>
       <p class="note">Chỉ dùng video và nhạc bạn có quyền sử dụng.</p>
     </section>
   </div>
@@ -267,7 +267,12 @@ $('listen').onclick=()=>{try{const ss=window.speechSynthesis;ss.cancel();const p
 // settings + API
 const pw=()=>store.get('tvs-pw','');
 let apiReady=false;
-fetch('/api/config').then(r=>r.json()).then(j=>{apiReady=!!j.ready;$('cfgNote').textContent=apiReady?'Máy chủ đã sẵn sàng tạo video trực tiếp.':'Máy chủ chưa được cài (thiếu GITHUB_TOKEN, APP_PASSWORD). Nút Tạo video sẽ mở GitHub để bạn bấm Commit.'}).catch(()=>{$('cfgNote').textContent='Không kết nối được máy chủ; nút Tạo video sẽ mở GitHub.'});
+let isLocal=false;
+fetch('/api/config').then(r=>r.json()).then(j=>{apiReady=!!j.ready;isLocal=!!j.local;
+  if(isLocal){$('localNote').hidden=false;$('ghLinks').hidden=true;document.querySelector('.brand p').textContent='Đang chạy trên máy của bạn · video lưu ở '+j.folder;
+    fetch('/api/assets').then(r=>r.json()).then(a=>{$('bgList').innerHTML=a.backgrounds.map(n=>`<option value="${esc(n)}">`).join('');$('muList').innerHTML=a.music.map(n=>`<option value="${esc(n)}">`).join('');if(a.backgrounds.length)log(`Có ${a.backgrounds.length} video nền, ${a.music.length} nhạc trong thư mục assets`)}).catch(()=>{});
+    $('cfgNote').textContent='Đang chạy trên máy, không cần mật khẩu.';return}$('cfgNote').textContent=apiReady?'Máy chủ đã sẵn sàng tạo video trực tiếp.':'Máy chủ chưa được cài (thiếu GITHUB_TOKEN, APP_PASSWORD). Nút Tạo video sẽ mở GitHub để bạn bấm Commit.'}).catch(()=>{$('cfgNote').textContent='Không kết nối được máy chủ; nút Tạo video sẽ mở GitHub.'});
+$('results').addEventListener('click',e=>{if(isLocal){e.preventDefault();fetch('/api/open-folder')}});
 $('openSet').onclick=()=>{$('pw').value=pw();$('setDlg').showModal()};
 $('closeSet').onclick=()=>{store.set('tvs-pw',$('pw').value);$('setDlg').close()};
 async function api(path,opt={}){const r=await fetch(path,{...opt,headers:{'Content-Type':'application/json','x-app-key':pw(),...(opt.headers||{})}});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.message||('Lỗi '+r.status));return j}
@@ -284,7 +289,7 @@ const STEP_VI={'Tạo video':'Tạo giọng đọc và ghép video','Cài đặt
 $('make').onclick=async()=>{
   const s=script();
   if(!posts[0]||!posts[0].text.trim())return log('Bài chính đang trống');
-  if(!apiReady||!pw()){
+  if(!apiReady||(!isLocal&&!pw())){
     const slug='web-'+new Date().toISOString().replace(/\D/g,'').slice(2,12);
     log(apiReady?'Chưa nhập mật khẩu (Cài đặt). Mở GitHub để tạo video...':'Mở GitHub: bấm “Commit changes” để tạo video.');
     window.open(`https://github.com/${REPO}/new/main?filename=${encodeURIComponent('scripts/'+slug+'.txt')}&value=${encodeURIComponent(s)}`,'_blank');
@@ -310,10 +315,16 @@ async function poll(){
     if(j.state==='completed'){
       if(j.conclusion==='success'&&j.files.length){
         setProgress(100,'Hoàn tất');const sec=Math.round((Date.now()-R.t0)/1000);log(`Đã tạo video sau ${sec} giây`);
-        $('result').innerHTML=j.files.filter(f=>f.name.endsWith('.mp4')).map(f=>`<a class="btn" href="${esc(f.url)}">⬇ Tải ${esc(f.name)} (${(f.size/1048576).toFixed(1)} MB)</a>`).join('')+`<p class="note">Link tải có hạn vài phút. Hết hạn thì vào “Kết quả”.</p>`;
+        if(isLocal){
+          const f=j.files[0];
+          $('result').innerHTML=`<video src="${esc(f.url)}" controls playsinline style="width:100%;max-height:420px;border-radius:10px;background:#000"></video><a class="btn" href="${esc(f.url)}?dl=1">⬇ Tải ${esc(f.name)} (${(f.size/1048576).toFixed(1)} MB)</a><button id="openDir">Mở thư mục video</button><p class="note">Đã lưu ở ${esc(j.folder)}</p>`;
+          $('openDir').onclick=()=>fetch('/api/open-folder');
+        }else{
+        $('result').innerHTML=j.files.filter(f=>f.name.endsWith('.mp4')).map(f=>`<a class="btn" href="${esc(f.url)}">⬇ Tải ${esc(f.name)} (${(f.size/1048576).toFixed(1)} MB)</a>`).join('')+`<p class="note">Link tải có hạn vài phút. Hết hạn thì vào “Kết quả”.</p>`;}
         done('Hoàn tất');return;
       }
       if(j.conclusion==='success'){R.timer=setTimeout(poll,3000);return}
+      if(j.conclusion==='cancelled'){done('Đã dừng');setProgress(0);return}
       log('Lần chạy lỗi: '+j.conclusion+' · '+j.url);done('Lỗi');setProgress(0);return;
     }
   }catch(e){log('Lỗi kiểm tra: '+e.message)}
