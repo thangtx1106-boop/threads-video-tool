@@ -64,13 +64,17 @@ class Script:
     voice2: str = ""
     music_volume: str = "25"  # %
     transition: str = "random"  # random | fade | slide-up | slide-left | slide-right | drop | none
+    meme: str = "random"  # random (thư mục assets/memes) | none | tên file
+    meme_every: str = "2"  # chèn meme sau mỗi N thẻ
+    meme_max_sec: str = "3"  # meme dài tối đa (giây)
     top: str = "10"  # chỉ lấy N bình luận nhiều tim nhất (0 = tất cả)
     order: str = "likes"  # original | likes | random
     posts: list[Post] = field(default_factory=list)
 
 
 HEADER_KEYS = {"title", "voice", "rate", "theme", "background", "music", "card_x", "card_y", "card_size",
-               "hide_names", "alt_voice", "voice2", "music_volume", "transition", "top", "order"}
+               "hide_names", "alt_voice", "voice2", "music_volume", "transition", "top", "order",
+               "meme", "meme_every", "meme_max_sec"}
 POST_KEYS = {"likes", "replies", "time", "verified", "avatar", "speak", "name"}
 
 
@@ -641,6 +645,15 @@ def gradient_bg(path: Path, seed: str):
     small.resize((W, H), Image.BICUBIC).save(path)
 
 
+MEME_EXT = (".mp4", ".mov", ".webm", ".mkv", ".gif", ".jpg", ".jpeg", ".png", ".webp")
+
+
+def has_audio(path: Path) -> bool:
+    r = subprocess.run([ffmpeg_bin(), "-hide_banner", "-i", str(path)], stdout=subprocess.PIPE,
+                       stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace")
+    return "Audio:" in r.stderr
+
+
 TRANSITIONS = ["fade", "slide-up", "slide-left", "slide-right", "drop", "none"]
 
 
@@ -679,7 +692,34 @@ def build_video(sc: Script, out_path: Path, keep_tmp: bool = False):
         segs.append((cpath, apath, dur, card.size))
         print(f"    thẻ {i + 1}: {dur:.1f}s")
 
-    total = sum(s[2] for s in segs) + 0.5
+    # 1b) meme chèn giữa các thẻ (thư mục assets/memes, ngẫu nhiên)
+    memes = []
+    if str(sc.meme).lower() not in ("none", "no", "off", "khong", "không", "0"):
+        d = ROOT / "assets" / "memes"
+        if sc.meme and sc.meme.lower() not in ("random", "yes", "on", "co", "có"):
+            one = resolve_asset(sc.meme, "memes", MEME_EXT)
+            memes = [one] if one else []
+        elif d.exists():
+            memes = [f for f in d.glob("*") if f.suffix.lower() in MEME_EXT]
+    every = max(1, int(float(sc.meme_every or 2)))
+    max_sec = max(0.5, float(sc.meme_max_sec or 3))
+    timeline = []  # ("card", seg) | ("meme", path, dur, has_audio)
+    for i, seg in enumerate(segs):
+        timeline.append(("card", seg))
+        if memes and (i + 1) % every == 0 and i < len(segs) - 1:
+            mp = random.choice(memes)
+            if mp.suffix.lower() in (".jpg", ".jpeg", ".png", ".webp"):
+                md, has_a = min(2.0, max_sec), False
+            else:
+                try:
+                    md = min(duration(mp), max_sec)
+                except SystemExit:
+                    continue
+                has_a = mp.suffix.lower() not in (".gif",) and has_audio(mp)
+            timeline.append(("meme", mp, md, has_a))
+            print(f"    meme: {mp.name} ({md:.1f}s)")
+
+    total = sum(e[1][2] if e[0] == "card" else e[2] for e in timeline) + 0.5
 
     # 2) nền
     bg = resolve_asset(sc.background, "backgrounds", (".mp4", ".mov", ".webm", ".mkv", ".jpg", ".jpeg", ".png"))
@@ -698,16 +738,41 @@ def build_video(sc: Script, out_path: Path, keep_tmp: bool = False):
         inputs += ["-stream_loop", "-1", "-ss", f"{start:.2f}", "-i", str(bg)]
         bg_chain = "[0:v]scale=%d:%d:force_original_aspect_ratio=increase,crop=%d:%d,setsar=1,fps=%d,eq=brightness=-0.08[bg]" % (W, H, W, H, FPS)
 
-    # 3) thẻ: mỗi thẻ hiện trong khoảng thời gian của nó, trượt nhẹ lên + mờ dần vào
+    # 3) thẻ và meme theo dòng thời gian
     filters = [bg_chain]
     last = "bg"
     t = 0.25
-    for i, (cpath, apath, dur, (cw, ch)) in enumerate(segs):
-        idx = 1 + i
+    audio_parts = []  # (input_idx, start_time, volume)
+    n_in = 1
+    for j, e in enumerate(timeline):
+        if e[0] == "meme":
+            _, mp, md, has_a = e
+            t0, t1 = t, t + md
+            ext = mp.suffix.lower()
+            if ext in (".jpg", ".jpeg", ".png", ".webp"):
+                inputs += ["-loop", "1", "-framerate", str(FPS), "-t", f"{md + 0.2:.2f}", "-i", str(mp)]
+            elif ext == ".gif":
+                inputs += ["-ignore_loop", "0", "-t", f"{md + 0.2:.2f}", "-i", str(mp)]
+            else:
+                inputs += ["-t", f"{md + 0.2:.2f}", "-i", str(mp)]
+            idx = n_in
+            n_in += 1
+            mw = int(W * 0.86)
+            filters.append(f"[{idx}:v]fps={FPS},scale={mw}:-2:force_original_aspect_ratio=decrease,format=rgba,"
+                           f"fade=t=in:st=0:d=0.15:alpha=1,setpts=PTS-STARTPTS+{t0:.3f}/TB[m{j}]")
+            filters.append(f"[{last}][m{j}]overlay=x=(W-w)/2:y=(H-h)/2:enable='between(t,{t0:.3f},{t1:.3f})':eof_action=pass[v{j}]")
+            if has_a:
+                audio_parts.append((idx, t0, 1.0, md))
+            last = f"v{j}"
+            t = t1
+            continue
+        cpath, apath, dur, (cw, ch) = e[1]
+        idx = n_in
+        n_in += 1
         inputs += ["-loop", "1", "-framerate", str(FPS), "-t", f"{dur + 0.5:.2f}", "-i", str(cpath)]
         t0, t1 = t, t + dur
         fade = "" if sc.transition == "none" else "fade=t=in:st=0:d=0.3:alpha=1,"
-        filters.append(f"[{idx}:v]format=rgba,{fade}setpts=PTS+{t0:.3f}/TB[c{i}]")
+        filters.append(f"[{idx}:v]format=rgba,{fade}setpts=PTS+{t0:.3f}/TB[c{j}]")
         cx = W * float(sc.card_x or 50) / 100
         cy = H * float(sc.card_y or 50) / 100
         x = int(min(max(cx - cw / 2, -40), W - cw + 40))
@@ -727,29 +792,27 @@ def build_video(sc: Script, out_path: Path, keep_tmp: bool = False):
         elif tr == "slide-right":
             x_expr = f"{x}-{W}*{k2}"
         filters.append(
-            f"[{last}][c{i}]overlay=x='{x_expr}':y='{y_expr}':enable='between(t,{t0:.3f},{t1:.3f})':eof_action=pass[v{i}]"
+            f"[{last}][c{j}]overlay=x='{x_expr}':y='{y_expr}':enable='between(t,{t0:.3f},{t1:.3f})':eof_action=pass[v{j}]"
         )
-        last = f"v{i}"
+        last = f"v{j}"
+        inputs += ["-i", str(apath)]
+        audio_parts.append((n_in, t0, 1.0, dur))
+        n_in += 1
         t = t1
 
-    # 4) âm thanh: nối các đoạn giọng đọc + nhạc nền nhỏ
-    n_img = 1 + len(segs)
-    aidx = []
-    for i, (_, apath, dur, _) in enumerate(segs):
-        inputs += ["-i", str(apath)]
-        aidx.append(n_img + i)
+    # 4) âm thanh: giọng đọc + tiếng meme + nhạc nền nhỏ
     alabels = []
-    t = 0.25
-    for i, (_, _, dur, _) in enumerate(segs):
-        ms = int(t * 1000)
-        filters.append(f"[{aidx[i]}:a]aresample=44100,adelay={ms}|{ms}[a{i}]")
-        alabels.append(f"[a{i}]")
-        t += dur
+    for k_, (aidx, t0, vol, dur_) in enumerate(audio_parts):
+        ms = int(t0 * 1000)
+        filters.append(f"[{aidx}:a]aresample=44100,aformat=channel_layouts=stereo,atrim=0:{dur_ + 0.1:.2f},"
+                       f"volume={vol},adelay={ms}|{ms}[a{k_}]")
+        alabels.append(f"[a{k_}]")
     filters.append(f"{''.join(alabels)}amix=inputs={len(alabels)}:normalize=0:dropout_transition=0[voice]")
+    n_img = n_in - len(segs)  # giữ tương thích biến cũ (không dùng)
     music = resolve_asset(sc.music, "music", (".mp3", ".m4a", ".wav", ".ogg", ".aac"))
     if music is not None:
         inputs += ["-stream_loop", "-1", "-i", str(music)]
-        midx = n_img + len(segs)
+        midx = n_in
         filters.append(f"[{midx}:a]aresample=44100,volume={max(0.0, min(100.0, float(sc.music_volume or 25))) / 100 * 0.5:.3f},afade=t=out:st={max(0, total - 1.5):.2f}:d=1.5[bgm]")
         filters.append("[voice][bgm]amix=inputs=2:normalize=0:duration=first[aout]")
         aout = "[aout]"

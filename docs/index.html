@@ -121,8 +121,17 @@ dialog::backdrop{background:#0009}
 
     <section class="panel">
       <h2>Video và âm thanh</h2>
-      <label>Video nền (link .mp4 hoặc tên file đã tải lên; trống = ngẫu nhiên)<input id="bg" placeholder="vd: parkour.mp4" list="bgList"></label><datalist id="bgList"></datalist>
-      <label style="margin-top:8px">Nhạc nền (link hoặc tên file; trống = ngẫu nhiên)<input id="music" placeholder="vd: nhac-vui.mp3" list="muList"></label><datalist id="muList"></datalist>
+      <label>Video nền (trống = ngẫu nhiên trong thư mục)</label>
+      <div class="line"><input id="bg" placeholder="vd: parkour.mp4" list="bgList" aria-label="Video nền"><button class="up" data-kind="backgrounds" data-accept="video/*,image/*">Chọn file…</button></div><datalist id="bgList"></datalist>
+      <label style="margin-top:8px">Nhạc nền (trống = ngẫu nhiên trong thư mục)</label>
+      <div class="line"><input id="music" placeholder="vd: nhac-vui.mp3" list="muList" aria-label="Nhạc nền"><button class="up" data-kind="music" data-accept="audio/*">Chọn file…</button></div><datalist id="muList"></datalist>
+      <div class="row" style="margin-top:8px">
+        <label class="chk"><input type="checkbox" id="memeOn" checked> Chèn meme giữa các bình luận</label>
+        <label>Sau mỗi<select id="memeEvery"><option value="1">1 bình luận</option><option value="2" selected>2 bình luận</option><option value="3">3 bình luận</option></select></label>
+        <label>Meme dài tối đa<select id="memeMax"><option value="2">2 giây</option><option value="3" selected>3 giây</option><option value="5">5 giây</option></select></label>
+      </div>
+      <div class="line" style="margin-top:6px"><span class="note" id="memeInfo" style="margin:0;flex:1">Meme lấy ngẫu nhiên trong thư mục assets\memes (video, gif, ảnh).</span><button class="up" data-kind="memes" data-accept="video/*,image/*" data-multi="1">Thêm meme…</button></div>
+      <input type="file" id="upFile" hidden>
       <div class="row" style="margin-top:8px">
         <label class="chk"><input type="checkbox" id="musicOn" checked> Nhạc nền</label>
         <label>Âm lượng nhạc: <b id="volv">25%</b><input type="range" id="vol" min="0" max="100" value="25"></label>
@@ -179,8 +188,8 @@ const COLS=['#ff6384','#ff9f40','#ffcd56','#4bc0c0','#36a2eb','#9966ff','#2ecc71
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
-const FIELDS=['voice','speed','top','order','bg','music','vol','trans','theme','cx','cy','cs'];
-const CHECKS=['hide','alt','musicOn','verifiedAll','dark'];
+const FIELDS=['voice','speed','top','order','bg','music','vol','trans','theme','cx','cy','cs','memeEvery','memeMax'];
+const CHECKS=['hide','alt','musicOn','verifiedAll','dark','memeOn'];
 let posts=store.get('tvs-posts',[
  {handle:'minh.anh.92',time:'2 giờ',likes:'12,4K',replies:'856',text:'Một câu chuyện hay bắt đầu từ những điều rất nhỏ. Hôm nay mình được một người lạ trả giúp tiền cà phê, chỉ vì mình quên ví ở nhà. Còn bạn, điều tử tế nhỏ nào khiến bạn nhớ mãi?'},
  {handle:'tuan.dev',time:'1 giờ',likes:'3,2K',replies:'',text:'Hồi sinh viên xe mình hỏng giữa đường lúc 11 giờ đêm, một chú xe ôm đẩy giúp 2 cây số mà không lấy tiền 🥹'},
@@ -227,13 +236,13 @@ function place(){
   const w=pw*cs/100;$('card').style.width=w+'px';$('card').style.setProperty('--u',(w/960)+'px');
   $('card').style.left=$('cx').value+'%';$('card').style.top=$('cy').value+'%';$('csr').value=cs;
 }
-function updBg(){const v=$('bg').value.trim(),el=$('bgv');if(/^https?:\/\/.+\.(mp4|webm|mov)(\?|$)/i.test(v)){if(el.src!==v)el.src=v;el.hidden=false;el.play().catch(()=>{})}else{el.hidden=true;el.removeAttribute('src')}}
+function updBg(){let v=$('bg').value.trim();const el=$('bgv');if(isLocal&&v&&!/^https?:/i.test(v)&&/\.(mp4|webm|mov|mkv)$/i.test(v))v='/assets/backgrounds/'+encodeURIComponent(v);if(/^(https?:\/\/.+|\/assets\/.+)\.(mp4|webm|mov|mkv)(\?|$)/i.test(v)){if(el.src!==v)el.src=v;el.hidden=false;el.play().catch(()=>{})}else{el.hidden=true;el.removeAttribute('src')}}
 function script(){
   const vol=$('musicOn').checked?$('vol').value:'0';
   const rate=Math.round((+$('speed').value-1)*100);
   const L=['# Tạo từ Studio video thread',`title: ${new Date().toISOString().slice(0,10)}`,`voice: ${$('voice').value}`,`rate: ${rate>=0?'+':''}${rate}%`,`theme: ${$('theme').value}`,
    `card_x: ${$('cx').value}`,`card_y: ${$('cy').value}`,`card_size: ${$('cs').value}`,`hide_names: ${$('hide').checked?'yes':'no'}`,`alt_voice: ${$('alt').checked?'yes':'no'}`,
-   `music_volume: ${vol}`,`transition: ${$('trans').value}`,`top: ${$('top').value||0}`,`order: ${$('order').value}`];
+   `music_volume: ${vol}`,`transition: ${$('trans').value}`,`meme: ${$('memeOn').checked?'random':'none'}`,`meme_every: ${$('memeEvery').value}`,`meme_max_sec: ${$('memeMax').value}`,`top: ${$('top').value||0}`,`order: ${$('order').value}`];
   const bg=$('bg').value.trim(),mu=$('music').value.trim();
   if(bg)L.push(`background: ${bg}`);
   if(!$('musicOn').checked)L.push('music: none');else if(mu)L.push(`music: ${mu}`);
@@ -268,9 +277,26 @@ $('listen').onclick=()=>{try{const ss=window.speechSynthesis;ss.cancel();const p
 const pw=()=>store.get('tvs-pw','');
 let apiReady=false;
 let isLocal=false;
+function loadAssets(first){fetch('/api/assets').then(r=>r.json()).then(a=>{$('bgList').innerHTML=a.backgrounds.map(n=>`<option value="${esc(n)}">`).join('');$('muList').innerHTML=a.music.map(n=>`<option value="${esc(n)}">`).join('');$('memeInfo').textContent=`Có ${a.memes.length} meme trong thư mục assets\\memes (video, gif, ảnh), chọn ngẫu nhiên.`;if(first)log(`Thư mục assets: ${a.backgrounds.length} video nền, ${a.music.length} nhạc, ${a.memes.length} meme`)}).catch(()=>{})}
+let upKind='';
+document.querySelectorAll('.up').forEach(b=>b.addEventListener('click',()=>{
+  if(!isLocal){window.open(`https://github.com/${REPO}/upload/main/assets/${b.dataset.kind}`,'_blank');return}
+  upKind=b.dataset.kind;const f=$('upFile');f.accept=b.dataset.accept||'';f.multiple=!!b.dataset.multi;f.value='';f.click()}));
+$('upFile').addEventListener('change',async e=>{
+  const files=[...e.target.files];if(!files.length)return;
+  for(const file of files){
+    log(`Đang chép ${file.name} (${(file.size/1048576).toFixed(1)} MB)...`);
+    try{const r=await fetch(`/api/upload?kind=${upKind}&name=${encodeURIComponent(file.name)}`,{method:'POST',body:file});const j=await r.json();if(!r.ok)throw new Error(j.message);
+      log('Đã thêm '+j.name);
+      if(upKind==='backgrounds'){$('bg').value=j.name;updBg()}
+      if(upKind==='music'){$('music').value=j.name;$('musicOn').checked=true}
+    }catch(err){log('Lỗi chép file: '+err.message)}
+  }
+  loadAssets();sync();
+});
 fetch('/api/config').then(r=>r.json()).then(j=>{apiReady=!!j.ready;isLocal=!!j.local;
   if(isLocal){$('localNote').hidden=false;$('ghLinks').hidden=true;document.querySelector('.brand p').textContent='Đang chạy trên máy của bạn · video lưu ở '+j.folder;
-    fetch('/api/assets').then(r=>r.json()).then(a=>{$('bgList').innerHTML=a.backgrounds.map(n=>`<option value="${esc(n)}">`).join('');$('muList').innerHTML=a.music.map(n=>`<option value="${esc(n)}">`).join('');if(a.backgrounds.length)log(`Có ${a.backgrounds.length} video nền, ${a.music.length} nhạc trong thư mục assets`)}).catch(()=>{});
+    loadAssets(true);updBg();
     $('cfgNote').textContent='Đang chạy trên máy, không cần mật khẩu.';return}$('cfgNote').textContent=apiReady?'Máy chủ đã sẵn sàng tạo video trực tiếp.':'Máy chủ chưa được cài (thiếu GITHUB_TOKEN, APP_PASSWORD). Nút Tạo video sẽ mở GitHub để bạn bấm Commit.'}).catch(()=>{$('cfgNote').textContent='Không kết nối được máy chủ; nút Tạo video sẽ mở GitHub.'});
 $('results').addEventListener('click',e=>{if(isLocal){e.preventDefault();fetch('/api/open-folder')}});
 $('openSet').onclick=()=>{$('pw').value=pw();$('setDlg').showModal()};

@@ -90,7 +90,7 @@ def job_status(job: dict) -> dict:
 
 def list_assets() -> dict:
     res = {}
-    for folder in ("backgrounds", "music"):
+    for folder in ("backgrounds", "music", "memes"):
         d = ROOT / "assets" / folder
         res[folder] = sorted(f.name for f in d.glob("*") if f.is_file() and not f.name.startswith(".")) if d.exists() else []
     return res
@@ -177,6 +177,11 @@ class Handler(BaseHTTPRequestHandler):
             except Exception:
                 pass
             return self.send_json({"ok": True})
+        if path.startswith("/assets/"):
+            f = (ROOT / path.lstrip("/")).resolve()
+            if (ROOT / "assets").resolve() in f.parents:
+                return self.send_file(f)
+            return self.send_error(403)
         if path.startswith("/out/"):
             f = (OUT / path[5:]).resolve()
             if OUT.resolve() in f.parents:
@@ -205,6 +210,28 @@ class Handler(BaseHTTPRequestHandler):
             JOBS[jid] = job
             threading.Thread(target=run_job, args=(job,), daemon=True).start()
             return self.send_json({"job": jid})
+        if path == "/api/upload":
+            q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+            kind = (q.get("kind") or [""])[0]
+            name = Path((q.get("name") or [""])[0]).name
+            name = re.sub(r'[<>:"/\\|?*]', "_", name).strip() or "file"
+            if kind not in ("backgrounds", "music", "memes"):
+                return self.send_json({"message": "Sai loại file"}, 400)
+            n = int(self.headers.get("Content-Length") or 0)
+            if n <= 0 or n > 500 * 1024 * 1024:
+                return self.send_json({"message": "File trống hoặc quá lớn (tối đa 500 MB)"}, 400)
+            d = ROOT / "assets" / kind
+            d.mkdir(parents=True, exist_ok=True)
+            dest = d / name
+            with open(dest, "wb") as f:
+                left = n
+                while left > 0:
+                    chunk = self.rfile.read(min(1 << 20, left))
+                    if not chunk:
+                        break
+                    f.write(chunk)
+                    left -= len(chunk)
+            return self.send_json({"ok": True, "name": name})
         if path == "/api/cancel":
             job = JOBS.get(self.read_json().get("job", ""))
             if job and job.get("proc") and job["proc"].poll() is None:
