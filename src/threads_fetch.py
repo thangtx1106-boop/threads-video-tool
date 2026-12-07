@@ -149,11 +149,14 @@ DOM_JS = r"""
     if (!a) continue;
     const handle = a.getAttribute('href').split('/')[1].replace('@', '');
     const time = c.querySelector('time');
+    const timeText = time ? time.innerText.trim() : '';
     const spans = [...c.querySelectorAll('span[dir="auto"]')]
-      .filter(s => !s.closest('a') && !s.querySelector('span[dir="auto"]'))
-      .map(s => s.innerText.trim()).filter(t => t && t !== handle && !/^\d[\d.,]*\s*[KkMm]?$/.test(t));
+      .filter(s => !s.closest('a') && !s.closest('time') && !s.querySelector('span[dir="auto"]'))
+      .map(s => s.innerText.trim())
+      .filter(t => t && t !== handle && t !== timeText && !/^\d[\d.,]*\s*[KkMm]?$/.test(t)
+                   && !/^(Tác giả|Author|Đã ghim|Pinned|Xem thêm|Dịch|Translate)$/i.test(t));
     const nums = [...c.querySelectorAll('span')].map(s => s.innerText.trim()).filter(t => /^\d[\d.,]*\s*[KkMm]?$/.test(t));
-    out.push({handle, text: spans.join('\n').trim(), likes: nums[0] || '', time: time ? (time.getAttribute('title') || time.innerText) : '', verified: !!c.querySelector('svg[aria-label*="erif"], svg[aria-label*="xác minh"]')});
+    out.push({handle, text: spans.join('\n').trim(), likes: nums[0] || '', time: timeText, verified: !!c.querySelector('svg[aria-label*="erif"], svg[aria-label*="xác minh"]')});
   }
   return out;
 }
