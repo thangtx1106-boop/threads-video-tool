@@ -514,6 +514,9 @@ def make_silence(path: Path, seconds: float):
 
 
 def tts_with_fallback(text: str, voice: str, rate: str, out: Path):
+    if not re.search(r"\w", text):  # chỉ có emoji/dấu câu: không có gì để đọc
+        make_silence(out, 2.0)
+        return
     for attempt in range(3):
         try:
             asyncio.run(_tts(text, voice, rate, out))
