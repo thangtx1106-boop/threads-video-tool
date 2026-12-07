@@ -64,8 +64,8 @@ class Script:
     voice2: str = ""
     music_volume: str = "25"  # %
     transition: str = "random"  # random | fade | slide-up | slide-left | slide-right | drop | none
-    top: str = "0"  # chỉ lấy N bình luận nhiều tim nhất (0 = tất cả)
-    order: str = "original"  # original | likes | random
+    top: str = "10"  # chỉ lấy N bình luận nhiều tim nhất (0 = tất cả)
+    order: str = "likes"  # original | likes | random
     posts: list[Post] = field(default_factory=list)
 
 

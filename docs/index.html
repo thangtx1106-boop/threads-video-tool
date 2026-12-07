@@ -113,7 +113,7 @@ dialog::backdrop{background:#0009}
       </div>
       <label class="chk" style="margin-top:6px"><input type="checkbox" id="alt" checked> Đổi giọng nam/nữ giữa các bình luận</label>
       <div class="row">
-        <label>Bình luận nhiều tim nhất<input type="number" id="top" min="0" max="50" value="5"></label>
+        <label>Bình luận nhiều tim nhất<input type="number" id="top" min="0" max="50" value="10"></label>
         <label>Thứ tự xuất hiện<select id="order"><option value="likes">Nhiều tim trước</option><option value="original">Giữ nguyên</option><option value="random">Ngẫu nhiên</option></select></label>
       </div>
       <p class="note">“Nghe thử” dùng giọng có sẵn của trình duyệt để nghe tốc độ; giọng trong video là giọng AI chọn ở trên.</p>
@@ -188,7 +188,7 @@ let posts=store.get('tvs-posts',[
  {handle:'khanh_linh',time:'20 phút',likes:'987',replies:'',text:'Một bạn nhỏ nhặt được ví của mình và chạy theo cả một đoạn để trả lại ✨'}
 ]);
 let cur=0,running=null,logLines=store.get('tvs-log',[]);
-const saved=store.get('tvs-opts',{});
+const saved=store.get('tvs-opts2',{});
 FIELDS.forEach(k=>{if(saved[k]!=null)$(k).value=saved[k]});
 CHECKS.forEach(k=>{if(saved[k]!=null)$(k).checked=saved[k]});
 const hash=s=>{let h=0;for(const c of String(s))h=(h*31+c.codePointAt(0))>>>0;return h};
@@ -241,7 +241,7 @@ function script(){
   posts.forEach((p,i)=>{if(!p.text.trim())return;L.push('---',`@${(p.handle||'nguoidung').replace(/^@/,'').replace(/\s+/g,'_')}${i===0&&$('verifiedAll').checked?' ✓':''}`);for(const k of ['time','likes'].concat(i===0?['replies']:[]))if(p[k])L.push(`${k}: ${p[k]}`);L.push(p.text.trim().replace(/^---+$/gm,'—'),'')});
   return L.join('\n');
 }
-function save(){const o={};FIELDS.forEach(k=>o[k]=$(k).value);CHECKS.forEach(k=>o[k]=$(k).checked);store.set('tvs-opts',o);store.set('tvs-posts',posts)}
+function save(){const o={};FIELDS.forEach(k=>o[k]=$(k).value);CHECKS.forEach(k=>o[k]=$(k).checked);store.set('tvs-opts2',o);store.set('tvs-posts',posts)}
 function sync(){$('volv').textContent=$('vol').value+'%';applyTheme();renderCard();save()}
 // events: posts
 $('posts').addEventListener('input',e=>{const b=e.target.closest('.post');if(!b||!e.target.dataset.k)return;posts[+b.dataset.i][e.target.dataset.k]=e.target.value;const list=ordered();const k=list.indexOf(posts[+b.dataset.i]);if(k>=0)cur=k;sync()});
