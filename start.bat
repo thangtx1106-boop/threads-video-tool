@@ -14,7 +14,11 @@ if not exist ".venv\Scripts\python.exe" (
   echo Dang tao moi truong Python lan dau...
   %PY% -m venv .venv
 )
-".venv\Scripts\python.exe" -m pip install -q --disable-pip-version-check -r requirements.txt
+".venv\Scripts\python.exe" -m pip install -q --disable-pip-version-check -r requirements-local.txt
+if not exist ".venv\chromium-ok" (
+  echo Dang tai trinh duyet de lay binh luan Threads...
+  ".venv\Scripts\python.exe" -m playwright install chromium && echo ok> ".venv\chromium-ok"
+)
 ".venv\Scripts\python.exe" tools\setup_fonts.py
 ".venv\Scripts\python.exe" server.py
 pause

@@ -99,7 +99,7 @@ dialog::backdrop{background:#0009}
         <label class="chk"><input type="checkbox" id="hide"> Che tên</label>
         <label class="chk"><input type="checkbox" id="verifiedAll"> Tích xanh bài chính</label>
       </div>
-      <p class="note">Dán link chỉ lấy được bài chính; bình luận bạn thêm ở dưới. Xem lại nội dung trước khi tạo video.</p>
+      <p class="note">Dán link để lấy bài và bình luận (bản chạy trên máy). Xem lại, sửa hoặc xóa bình luận trước khi tạo video.</p>
       <div class="posts" id="posts" style="margin-top:10px"></div>
       <div class="line" style="margin-top:10px"><button id="add">+ Thêm bình luận</button><button id="bulk">Dán nhiều bình luận</button></div>
     </section>
@@ -281,8 +281,19 @@ $('paste').onclick=async()=>{
   if(!u){try{u=(await navigator.clipboard.readText()).trim();$('url').value=u}catch(e){}}
   if(!u)return log('Hãy dán link bài Threads vào ô');
   if(!apiReady)return log('Cần cài máy chủ (Cài đặt) để lấy nội dung từ link. Tạm thời hãy dán nội dung bằng tay.');
-  log('Đang lấy nội dung từ link...');
-  try{const j=await api('/api/threads?url='+encodeURIComponent(u));posts[0]={...posts[0],handle:j.handle,text:j.text};renderPosts();cur=0;sync();log('Đã lấy bài chính của @'+j.handle)}catch(e){log('Không lấy được: '+e.message)}
+  log('Đang lấy bài và bình luận từ link (khoảng 15 đến 30 giây)...');
+  $('paste').disabled=true;
+  try{
+    const j=await api('/api/threads?url='+encodeURIComponent(u));
+    if(j.main){
+      const m=j.main;posts=[{handle:m.handle,time:m.time||'',likes:m.likes||'',replies:m.replies||'',text:m.text}];
+      $('verifiedAll').checked=!!m.verified;
+      for(const r of j.replies||[])posts.push({handle:r.handle,time:r.time||'',likes:r.likes||'',replies:'',text:r.text});
+      log(`Đã lấy bài của @${m.handle} và ${(j.replies||[]).length} bình luận`+((j.replies||[]).length?'':' (Threads không trả bình luận cho link này)'));
+    }else{posts[0]={...posts[0],handle:j.handle,text:j.text};log('Đã lấy bài chính của @'+j.handle)}
+    renderPosts();cur=0;sync();
+  }catch(e){log('Không lấy được: '+e.message)}
+  $('paste').disabled=false;
 };
 function setProgress(p,text){$('barI').style.width=p+'%';$('stPct').textContent=p?Math.round(p)+'%':'';if(text)$('stText').textContent=text}
 const STEP_VI={'Tạo video':'Tạo giọng đọc và ghép video','Cài đặt':'Cài đặt công cụ','Run actions/checkout@v4':'Lấy mã nguồn','Run actions/setup-python@v5':'Chuẩn bị Python'};

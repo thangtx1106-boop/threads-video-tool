@@ -117,8 +117,9 @@ def parse_blobs(blobs: list[str], url: str, meta: dict | None = None, dom: list 
     if main is None:
         return {"main": None, "replies": [], "source": "none"}
     # bình luận = bài trả lời tác giả bài chính (hoặc trả lời trong cùng chuỗi)
-    replies = [p for p in posts if p["id"] != main["id"] and p["reply_to"] and
-               (p["reply_to"] == main["handle"] or p["reply_to"] in {q["handle"] for q in posts})]
+    # chỉ lấy bình luận trả lời trực tiếp bài chính (bỏ trả lời lồng nhau)
+    replies = [p for p in posts if p["id"] != main["id"] and p["reply_to"] == main["handle"]
+               and p["handle"] != main["handle"]]
     source = "json"
     if not replies and dom:
         replies = [d for d in dom if d.get("handle") and d.get("text") and d["text"] != main["text"]]

@@ -13,10 +13,11 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
-      - run: pip install -q playwright && python -m playwright install --with-deps chromium > /dev/null
+      - run: pip install -q -r requirements-local.txt && python -m playwright install --with-deps chromium > /dev/null
       - name: Lấy
-        env: { URL: "${{ inputs.url }}" }
+        env: { URL_IN: "${{ inputs.url }}" }
         run: |
+          URL="$URL_IN"
           if [ -z "$URL" ]; then
             URL=$(python - <<'PY'
           import asyncio
@@ -32,5 +33,10 @@ jobs:
           PY
             )
           fi
+          export URL
           echo "URL=$URL"
-          python src/threads_fetch.py "$URL" --debug | head -80
+          python src/threads_fetch.py "$URL" --debug | head -15
+          echo "--- thử qua server.py (giống bản chạy trên máy) ---"
+          python server.py --no-browser &
+          sleep 3
+          curl -s "http://localhost:8765/api/threads?url=$(python -c 'import urllib.parse,os;print(urllib.parse.quote(os.environ["URL"]))')" | python -c 'import json,sys;d=json.load(sys.stdin);print("main:",d["main"]["handle"],d["main"]["likes"],"| replies:",len(d["replies"]),"| source:",d.get("source"))' 

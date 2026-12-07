@@ -143,12 +143,23 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json({"message": "Không thấy công việc"}, 404)
             return self.send_json(job_status(job))
         if path == "/api/threads":
+            url = (q.get("url") or [""])[0]
+            try:
+                import threads_fetch
+
+                r = threads_fetch.fetch(url)
+                if r.get("main"):
+                    return self.send_json(r)
+            except ImportError:
+                pass
+            except Exception as e:  # noqa: BLE001
+                print("Lỗi lấy bài bằng trình duyệt:", e)
             try:
                 import make_video
 
-                sc = make_video.fetch_threads_post((q.get("url") or [""])[0])
-                p = sc.posts[0]
-                return self.send_json({"handle": p.handle, "name": p.name, "text": p.text})
+                p = make_video.fetch_threads_post(url).posts[0]
+                return self.send_json({"main": {"handle": p.handle, "text": p.text, "likes": "", "time": "",
+                                                "replies": "", "verified": False}, "replies": [], "source": "meta"})
             except BaseException as e:  # SystemExit từ make_video
                 return self.send_json({"message": str(e) or "Không lấy được nội dung"}, 422)
         if path == "/api/open-folder":
