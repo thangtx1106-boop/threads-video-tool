@@ -14,6 +14,12 @@ on:
       text:
         description: "Hoặc: nội dung nhanh, các bài cách nhau bằng || (vd: @an: Câu hỏi... || @binh: Trả lời...)"
         required: false
+      background:
+        description: "Video nền: link (YouTube, TikTok, link .mp4) hoặc tên file trong assets/backgrounds. Bỏ trống = theo kịch bản"
+        required: false
+      music:
+        description: "Nhạc nền: link hoặc tên file trong assets/music. Bỏ trống = theo kịch bản"
+        required: false
       voice:
         description: "Giọng đọc"
         type: choice
@@ -33,7 +39,7 @@ on:
       - "scripts/**.txt"
 
 permissions:
-  contents: read
+  contents: write   # để tạo Release chứa file MP4 tải thẳng
 
 jobs:
   render:
@@ -67,6 +73,8 @@ jobs:
           IN_TEXT: ${{ inputs.text }}
           IN_VOICE: ${{ inputs.voice }}
           IN_THEME: ${{ inputs.theme }}
+          IN_BG: ${{ inputs.background }}
+          IN_MUSIC: ${{ inputs.music }}
           EVENT: ${{ github.event_name }}
           BEFORE: ${{ github.event.before }}
         run: |
@@ -75,6 +83,8 @@ jobs:
           opts=()
           [ -n "$IN_VOICE" ] && opts+=(--voice "$IN_VOICE")
           [ -n "$IN_THEME" ] && opts+=(--theme "$IN_THEME")
+          [ -n "$IN_BG" ] && opts+=(--background "$IN_BG")
+          [ -n "$IN_MUSIC" ] && opts+=(--music "$IN_MUSIC")
           stamp=$(date -u +%Y%m%d-%H%M%S)
           if [ "$EVENT" = "push" ]; then
             # render các kịch bản vừa thêm/sửa
@@ -101,11 +111,26 @@ jobs:
           path: out/
           retention-days: 14
 
+      - name: Đăng video lên Releases (tải thẳng file MP4)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="video-${{ github.run_number }}"
+          names=$(ls out/*.mp4 | xargs -n1 basename | sed 's/\.mp4$//' | paste -sd ,)
+          gh release create "$tag" out/*.mp4 out/*.jpg \
+            --repo "${{ github.repository }}" \
+            --title "🎬 $names" \
+            --notes "Video tạo lúc $(TZ=Asia/Ho_Chi_Minh date '+%H:%M %d/%m/%Y'). Bấm vào file .mp4 bên dưới để tải về máy."
+
       - name: Tóm tắt
         run: |
+          base="https://github.com/${{ github.repository }}/releases/download/video-${{ github.run_number }}"
           echo "## ✅ Đã tạo video" >> "$GITHUB_STEP_SUMMARY"
-          echo "Kéo xuống mục **Artifacts** bên dưới, bấm **video-${{ github.run_number }}** để tải file zip chứa MP4." >> "$GITHUB_STEP_SUMMARY"
+          echo "Bấm để tải thẳng về máy:" >> "$GITHUB_STEP_SUMMARY"
           for f in out/*.mp4; do
+            n=$(basename "$f")
             d=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$f")
-            echo "- \`$(basename "$f")\`: ${d%.*} giây" >> "$GITHUB_STEP_SUMMARY"
+            echo "- [⬇️ $n](${base}/${n}) (${d%.*} giây)" >> "$GITHUB_STEP_SUMMARY"
           done
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "Tất cả video: https://github.com/${{ github.repository }}/releases" >> "$GITHUB_STEP_SUMMARY"

@@ -69,6 +69,11 @@ pre{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding
         <label>Tốc độ đọc<select id="rate"><option>+0%</option><option selected>+10%</option><option>+20%</option><option>+30%</option></select></label>
         <label>Giao diện thẻ<select id="theme"><option value="dark">Tối</option><option value="light">Sáng</option></select></label>
       </div>
+      <div class="row" style="margin-top:12px">
+        <label>Video nền<input id="background" placeholder="Link YouTube, TikTok, .mp4 hoặc tên file"></label>
+        <label>Nhạc nền<input id="music" placeholder="Link hoặc tên file .mp3"></label>
+      </div>
+      <p class="note">Bỏ trống = chọn ngẫu nhiên trong các file bạn đã tải lên; ghi <b>none</b> để tắt. Muốn dùng file của mình: <a href="https://github.com/thangtx1106-boop/threads-video-tool/upload/main/assets/backgrounds" target="_blank" rel="noopener">tải video nền lên</a> hoặc <a href="https://github.com/thangtx1106-boop/threads-video-tool/upload/main/assets/music" target="_blank" rel="noopener">tải nhạc lên</a>, rồi ghi tên file vào ô. Chỉ dùng video, nhạc bạn có quyền sử dụng.</p>
     </div>
     <div class="panel" id="posts"></div>
     <div class="actions" style="margin-bottom:16px"><button id="add">+ Thêm bình luận</button></div>
@@ -76,9 +81,9 @@ pre{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding
       <div class="actions">
         <a class="btn primary" id="go" href="#" target="_blank" rel="noopener">Tạo video trên GitHub</a>
         <button id="copy">Sao chép kịch bản</button>
-        <a class="btn" href="https://github.com/thangtx1106-boop/threads-video-tool/actions/workflows/make-video.yml" target="_blank" rel="noopener">Xem video đã tạo</a>
+        <a class="btn" href="https://github.com/thangtx1106-boop/threads-video-tool/releases" target="_blank" rel="noopener">Tải video về máy</a>
       </div>
-      <p class="note">Nút đỏ mở trang tạo file trên GitHub với kịch bản đã điền sẵn: chỉ cần bấm “Commit changes”. Sau đó vào “Xem video đã tạo”, mở lần chạy mới nhất và tải video ở mục Artifacts.</p>
+      <p class="note">Nút đỏ mở trang tạo file trên GitHub với kịch bản đã điền sẵn: chỉ cần bấm “Commit changes”. Đợi 1 đến 3 phút rồi bấm “Tải video về máy”: video mới nhất nằm trên cùng, bấm vào file .mp4 là tải thẳng về.</p>
       <div class="toast" id="toast" aria-live="polite"></div>
       <details><summary>Xem kịch bản</summary><pre id="out"></pre></details>
     </div>
@@ -101,7 +106,7 @@ let posts=[
 let cur=0;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-try{const saved=JSON.parse(localStorage.getItem('tvt-draft')||'null');if(saved&&saved.posts){posts=saved.posts;['title','voice','rate','theme'].forEach(k=>{if(saved[k])$(k).value=saved[k]})}}catch(e){}
+try{const saved=JSON.parse(localStorage.getItem('tvt-draft')||'null');if(saved&&saved.posts){posts=saved.posts;['title','voice','rate','theme','background','music'].forEach(k=>{if(saved[k])$(k).value=saved[k]})}}catch(e){}
 const hash=s=>{let h=0;for(const c of s)h=(h*31+c.codePointAt(0))>>>0;return h};
 const ico={heart:'<path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/>',chat:'<path d="M20 12a8 8 0 1 1-3.2-6.4A8 8 0 0 1 20 12zM5 20l2-3"/>',re:'<rect x="3" y="7" width="18" height="10" rx="5"/>',send:'<path d="M3 4l18 8-18 8 4-8z"/>'};
 const svg=k=>`<svg viewBox="0 0 24 24" aria-hidden="true">${ico[k]}</svg>`;
@@ -128,7 +133,11 @@ function renderCard(){
   $('pos').textContent=`Thẻ ${cur+1} / ${posts.length}`;
 }
 function script(){
-  const L=['# Tạo từ trang soạn video',`title: ${$('title').value}`,`voice: ${$('voice').value}`,`rate: ${$('rate').value}`,`theme: ${$('theme').value}`,''];
+  const L=['# Tạo từ trang soạn video',`title: ${$('title').value}`,`voice: ${$('voice').value}`,`rate: ${$('rate').value}`,`theme: ${$('theme').value}`];
+  const bgv=$('background').value.trim(),mu=$('music').value.trim();
+  if(bgv)L.push(`background: ${bgv}`);
+  if(mu)L.push(`music: ${mu}`);
+  L.push('');
   for(const p of posts){
     if(!p.text.trim())continue;
     L.push('---',`@${(p.handle||'nguoidung').replace(/^@/,'')}${p.verified?' ✓':''}`);
@@ -142,13 +151,13 @@ function sync(){
   const s=script();$('out').textContent=s;
   $('go').href=`https://github.com/${REPO}/new/main?filename=${encodeURIComponent('scripts/'+slug($('title').value)+'.txt')}&value=${encodeURIComponent(s)}`;
   renderCard();
-  try{localStorage.setItem('tvt-draft',JSON.stringify({posts,title:$('title').value,voice:$('voice').value,rate:$('rate').value,theme:$('theme').value}))}catch(e){}
+  try{localStorage.setItem('tvt-draft',JSON.stringify({posts,title:$('title').value,voice:$('voice').value,rate:$('rate').value,theme:$('theme').value,background:$('background').value,music:$('music').value}))}catch(e){}
 }
 $('posts').addEventListener('input',e=>{const box=e.target.closest('.post');if(!box||!e.target.dataset.k)return;const i=+box.dataset.i,k=e.target.dataset.k;posts[i][k]=e.target.type==='checkbox'?e.target.checked:e.target.value;cur=i;sync()});
 $('posts').addEventListener('focusin',e=>{const box=e.target.closest('.post');if(box&&+box.dataset.i!==cur){cur=+box.dataset.i;renderCard()}});
 $('posts').addEventListener('click',e=>{const d=e.target.dataset.del;if(d!==undefined){posts.splice(+d,1);renderForm();sync()}});
 $('add').addEventListener('click',()=>{posts.push({handle:'nguoi.binh.luan',verified:false,time:'',likes:'',replies:'',text:''});cur=posts.length-1;renderForm();sync();document.querySelector(`.post[data-i="${cur}"] textarea`).focus()});
-['title','voice','rate','theme'].forEach(id=>$(id).addEventListener('input',sync));
+['title','voice','rate','theme','background','music'].forEach(id=>$(id).addEventListener('input',sync));
 $('prev').addEventListener('click',()=>{cur--;renderCard()});
 $('next').addEventListener('click',()=>{cur++;renderCard()});
 document.addEventListener('keydown',e=>{if(e.target.matches('input,textarea,select'))return;if(e.key==='ArrowLeft'){cur--;renderCard()}if(e.key==='ArrowRight'){cur++;renderCard()}});

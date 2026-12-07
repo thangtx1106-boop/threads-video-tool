@@ -12,7 +12,7 @@ Có một trang web để gõ bài, xem trước thẻ và gửi sang GitHub b�
 ### Cách 1: Viết kịch bản (khuyên dùng)
 1. Vào thư mục `scripts/`, bấm **Add file → Create new file**, đặt tên ví dụ `scripts/bai-1.txt`.
 2. Dán nội dung theo mẫu bên dưới, bấm **Commit changes**.
-3. Vào tab **Actions** → lần chạy mới nhất **Tạo video** → đợi 1 đến 3 phút → tải video ở mục **Artifacts**.
+3. Đợi 1 đến 3 phút, vào mục **Releases** của repo (https://github.com/thangtx1106-boop/threads-video-tool/releases): video mới nhất nằm trên cùng, bấm file `.mp4` là tải thẳng về máy.
 
 Mỗi lần thêm hoặc sửa file trong `scripts/`, video được tạo tự động.
 
@@ -51,6 +51,7 @@ Nội dung bình luận thứ nhất.
 - `time`, `likes`, `replies`, `avatar` (đường dẫn ảnh trong repo), `speak` (câu đọc khác với chữ hiển thị) đều tùy chọn.
 
 ## Nền và nhạc
+- Trong kịch bản ghi `background: <link>` để dùng video nền từ link YouTube, TikTok hoặc link `.mp4` trực tiếp (tương tự `music: <link>`). Ghi tên file để dùng file trong repo.
 - Bỏ video nền (`.mp4`) hoặc ảnh vào `assets/backgrounds/`, nhạc (`.mp3`) vào `assets/music/`. Tool tự chọn ngẫu nhiên và tự cắt về khung dọc.
 - Chỉ dùng video/nhạc bạn có quyền sử dụng.
 

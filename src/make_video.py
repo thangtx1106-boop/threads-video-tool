@@ -492,8 +492,12 @@ def resolve_asset(value: str, folder: str, exts: tuple[str, ...]) -> Path | None
     """value: đường dẫn cụ thể, 'none', hoặc rỗng (= chọn ngẫu nhiên trong assets/<folder>)."""
     if value and value.lower() in ("none", "khong", "không", "off"):
         return None
+    if value and re.match(r"^https?://", value):
+        return download_media(value, folder)
     if value:
         p = Path(value)
+        if not p.is_absolute() and not p.exists() and not (ROOT / p).exists():
+            p = Path("assets") / folder / value  # cho phép chỉ ghi tên file
         if not p.is_absolute():
             p = ROOT / p
         if p.exists():
@@ -503,6 +507,41 @@ def resolve_asset(value: str, folder: str, exts: tuple[str, ...]) -> Path | None
     d = ROOT / "assets" / folder
     files = sorted(f for f in d.glob("*") if f.suffix.lower() in exts) if d.exists() else []
     return random.choice(files) if files else None
+
+
+DIRECT_EXT = (".mp4", ".mov", ".webm", ".mkv", ".jpg", ".jpeg", ".png", ".mp3", ".m4a", ".wav", ".ogg", ".aac")
+
+
+def download_media(url: str, folder: str) -> Path | None:
+    """Tải video/nhạc từ link. Link trực tiếp tải thẳng, còn lại (YouTube, TikTok...) dùng yt-dlp."""
+    cache = Path(tempfile.gettempdir()) / "tvid_dl"
+    cache.mkdir(exist_ok=True)
+    key = hashlib.md5(url.encode()).hexdigest()[:12]
+    path_part = url.split("?", 1)[0].lower()
+    try:
+        if path_part.endswith(DIRECT_EXT):
+            out = cache / f"{key}{Path(path_part).suffix}"
+            if not out.exists():
+                print(f"[i] Tải {url}")
+                req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+                with urllib.request.urlopen(req, timeout=120) as r, open(out, "wb") as f:
+                    shutil.copyfileobj(r, f)
+            return out
+        audio = folder == "music"
+        fmt = "bestaudio/best" if audio else "bestvideo[height<=1920][ext=mp4]+bestaudio/best[ext=mp4]/best"
+        print(f"[i] Tải bằng yt-dlp: {url}")
+        cmd = [sys.executable, "-m", "yt_dlp", "-q", "--no-playlist", "--no-warnings", "-f", fmt,
+               "-o", str(cache / f"{key}.%(ext)s"), url]
+        if not audio:
+            cmd[5:5] = ["--merge-output-format", "mp4"]
+        subprocess.run(cmd, check=True, timeout=600)
+        got = sorted(cache.glob(f"{key}.*"))
+        if got:
+            return got[0]
+    except Exception as e:
+        print(f"[!] Không tải được {url}: {e}")
+    print("[!] Bỏ qua, dùng nền mặc định.")
+    return None
 
 
 def gradient_bg(path: Path, seed: str):
