@@ -50,13 +50,12 @@ def fmt_age(ts) -> str:
 
 
 def walk(obj, found: list):
-    """Tìm mọi dict 'post' có caption + user trong cây JSON."""
+    """Tìm mọi dict giống một bài viết (có user + caption/pk) trong cây JSON."""
     if isinstance(obj, dict):
-        if "thread_items" in obj and isinstance(obj["thread_items"], list):
-            for it in obj["thread_items"]:
-                p = it.get("post") if isinstance(it, dict) else None
-                if isinstance(p, dict):
-                    found.append(p)
+        if isinstance(obj.get("user"), dict) and ("caption" in obj or "text_post_app_info" in obj) and (
+            obj.get("pk") or obj.get("code") or obj.get("id")
+        ):
+            found.append(obj)
         for v in obj.values():
             walk(v, found)
     elif isinstance(obj, list):
@@ -88,19 +87,17 @@ def to_post(p: dict) -> dict | None:
     }
 
 
-def parse_blobs(blobs: list[str], url: str) -> dict:
+def parse_blobs(blobs: list[str], url: str, meta: dict | None = None, dom: list | None = None) -> dict:
     found: list = []
     for b in blobs:
-        for chunk in (b,) if b.lstrip().startswith(("{", "[")) else ():
-            try:
-                walk(json.loads(chunk), found)
-            except Exception:
-                pass
-        if not found and "thread_items" in b:
-            # JSON lẫn trong text: thử cắt từng đối tượng
-            for m in re.finditer(r'\{"thread_items".*?\]\}', b):
+        b = b.strip()
+        if b.startswith("for (;;);"):
+            b = b[9:]
+        for line in b.splitlines() if "\n{" in b else [b]:
+            line = line.strip()
+            if line.startswith(("{", "[")):
                 try:
-                    walk(json.loads(m.group(0)), found)
+                    walk(json.loads(line), found)
                 except Exception:
                     pass
     posts, seen = [], set()
@@ -111,12 +108,41 @@ def parse_blobs(blobs: list[str], url: str) -> dict:
             posts.append(q)
     m = re.search(r"/post/([\w-]+)", url)
     code = m.group(1) if m else ""
-    main = next((p for p in posts if code and p["code"] == code), posts[0] if posts else None)
-    if not main:
-        return {"main": None, "replies": []}
-    replies = [p for p in posts if p is not main and p["handle"] and p["id"] != main["id"]]
-    # bỏ các bài trong chuỗi của chính tác giả đứng trước bài chính
-    return {"main": main, "replies": replies}
+    hm = re.search(r"/@([\w.]+)", url)
+    author = hm.group(1) if hm else ""
+    main = next((p for p in posts if code and p["code"] == code), None)
+    if main is None and meta and meta.get("text"):
+        main = {"id": "meta", "code": code, "handle": author or "nguoidung", "verified": False, "text": meta["text"],
+                "likes": "", "likes_n": 0, "replies": "", "time": "", "reply_to": ""}
+    if main is None:
+        return {"main": None, "replies": [], "source": "none"}
+    # bình luận = bài trả lời tác giả bài chính (hoặc trả lời trong cùng chuỗi)
+    replies = [p for p in posts if p["id"] != main["id"] and p["reply_to"] and
+               (p["reply_to"] == main["handle"] or p["reply_to"] in {q["handle"] for q in posts})]
+    source = "json"
+    if not replies and dom:
+        replies = [d for d in dom if d.get("handle") and d.get("text") and d["text"] != main["text"]]
+        source = "dom"
+    return {"main": main, "replies": replies, "source": source if replies else "main-only"}
+
+
+DOM_JS = r"""
+() => {
+  const out = [];
+  for (const c of document.querySelectorAll('div[data-pressable-container="true"]')) {
+    const a = [...c.querySelectorAll('a[href^="/@"]')].find(x => !x.getAttribute('href').includes('/post/'));
+    if (!a) continue;
+    const handle = a.getAttribute('href').split('/')[1].replace('@', '');
+    const time = c.querySelector('time');
+    const spans = [...c.querySelectorAll('span[dir="auto"]')]
+      .filter(s => !s.closest('a') && !s.querySelector('span[dir="auto"]'))
+      .map(s => s.innerText.trim()).filter(t => t && t !== handle && !/^\d[\d.,]*\s*[KkMm]?$/.test(t));
+    const nums = [...c.querySelectorAll('span')].map(s => s.innerText.trim()).filter(t => /^\d[\d.,]*\s*[KkMm]?$/.test(t));
+    out.push({handle, text: spans.join('\n').trim(), likes: nums[0] || '', time: time ? (time.getAttribute('title') || time.innerText) : '', verified: !!c.querySelector('svg[aria-label*="erif"], svg[aria-label*="xác minh"]')});
+  }
+  return out;
+}
+"""
 
 
 async def _fetch(url: str, headless: bool = True, scrolls: int = 6) -> dict:
@@ -146,10 +172,22 @@ async def _fetch(url: str, headless: bool = True, scrolls: int = 6) -> dict:
             await page.mouse.wheel(0, 2500)
             await page.wait_for_timeout(1200)
         for t in await page.locator('script[type="application/json"]').all_text_contents():
-            if "thread_items" in t:
+            if '"user"' in t:
                 blobs.append(t)
+        meta = {}
+        try:
+            meta["text"] = await page.get_attribute('meta[property="og:description"]', "content", timeout=2000)
+        except Exception:
+            pass
+        try:
+            dom = await page.evaluate(DOM_JS)
+        except Exception:
+            dom = []
+        logged_in = not await page.locator('a[href*="/login"]').count()
         await ctx.close()
-    return parse_blobs(blobs, url)
+    res = parse_blobs(blobs, url, meta, dom)
+    res["logged_in"] = logged_in
+    return res
 
 
 def fetch(url: str, scrolls: int = 6) -> dict:
@@ -186,8 +224,9 @@ if __name__ == "__main__":
         if "--debug" in sys.argv:
             import builtins
             r = fetch(sys.argv[1])
+            print("source:", r.get("source"), "logged_in:", r.get("logged_in"))
             for q in [r["main"]] + r["replies"]:
                 if q:
-                    print(q["code"], q["handle"], "->", q["reply_to"], q["likes_n"], q["text"][:50].replace("\n", " "))
+                    print(q.get("code"), q["handle"], "->", q.get("reply_to"), q.get("likes"), q["text"][:50].replace("\n", " "))
         else:
             print(json.dumps(fetch(sys.argv[1]), ensure_ascii=False, indent=1))
