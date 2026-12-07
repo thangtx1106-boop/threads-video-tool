@@ -288,8 +288,10 @@ $('paste').onclick=async()=>{
     if(j.main){
       const m=j.main;posts=[{handle:m.handle,time:m.time||'',likes:m.likes||'',replies:m.replies||'',text:m.text}];
       $('verifiedAll').checked=!!m.verified;
-      for(const r of j.replies||[])posts.push({handle:r.handle,time:r.time||'',likes:r.likes||'',replies:'',text:r.text});
-      log(`Đã lấy bài của @${m.handle} và ${(j.replies||[]).length} bình luận`+((j.replies||[]).length?'':' (Threads không trả bình luận cho link này)'));
+      const all=(j.replies||[]).slice().sort((a,b)=>(b.likes_n??parseCount(b.likes))-(a.likes_n??parseCount(a.likes)));
+      const n=+$('top').value||10;const pick=all.slice(0,n);
+      for(const r of pick)posts.push({handle:r.handle,time:r.time||'',likes:r.likes||'',replies:'',text:r.text});
+      log(all.length?`Đã lấy bài của @${m.handle}: ${all.length} bình luận, giữ ${pick.length} bình luận nhiều tim nhất`:`Đã lấy bài của @${m.handle} (Threads không trả bình luận cho link này)`);
     }else{posts[0]={...posts[0],handle:j.handle,text:j.text};log('Đã lấy bài chính của @'+j.handle)}
     renderPosts();cur=0;sync();
   }catch(e){log('Không lấy được: '+e.message)}
