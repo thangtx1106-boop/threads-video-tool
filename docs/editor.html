@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Soạn video thread</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: nhanh, gọn, như một bàn dựng video ngắn
+   IDEA: bàn dựng: bên trái là kịch bản, bên phải là điện thoại đang phát
+   PICTURE: khung điện thoại 9:16 với thẻ bài viết như trong video thật
+   COLOUR and TYPE: nền đen tím, gradient đỏ cam của video, accent xanh; Be Vietnam Pro
+   LAYOUT: hai cột trên màn rộng, xếp chồng (điện thoại trước) trên điện thoại */
+:root{color-scheme:light dark;--bg:light-dark(#f4f2f6,#121014);--panel:light-dark(#ffffff,#1c1920);--ink:light-dark(#141216,#f3f2f5);--sub:light-dark(#6b6873,#9a96a3);--line:light-dark(#e2dfe7,#2d2932);--acc:#0a84ff;--hot:#ff5a4e}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Be Vietnam Pro",system-ui,sans-serif;overflow-x:clip}
+h1{font-size:clamp(28px,4vw,40px);line-height:1.05;margin:0 0 6px;font-weight:800;text-wrap:balance}
+.top{padding:28px max(4vw,16px) 8px;max-width:1240px;margin:auto}
+.top p{margin:0;color:var(--sub);max-width:62ch}
+.wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,400px);gap:28px;padding:20px max(4vw,16px) 48px;max-width:1240px;margin:auto;align-items:start}
+.stage{position:sticky;top:16px}
+.phone{aspect-ratio:9/16;border-radius:34px;overflow:hidden;position:relative;background:linear-gradient(#7a2a24,#8a5a20);box-shadow:0 30px 60px -20px #0008, inset 0 0 0 8px #000;display:grid;place-items:center;padding:0 18px}
+.phone.light-card .card{background:#fff;color:#111}
+.card{width:100%;background:#101012;color:#f3f5f7;border-radius:16px;padding:16px;display:grid;grid-template-columns:40px 1fr;gap:4px 12px;box-shadow:0 14px 30px -10px #000a;animation:in .35s ease}
+@keyframes in{from{opacity:0;transform:translateY(14px)}}
+@media (prefers-reduced-motion:reduce){.card{animation:none}}
+.av{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:800;grid-row:span 3}
+.who{display:flex;gap:6px;align-items:center;font-weight:600;font-size:15px}
+.who small{font-weight:400;color:#8a8a93;font-size:14px}
+.tick{width:14px;height:14px;border-radius:50%;background:var(--acc);display:inline-grid;place-items:center}
+.body{font-size:16px;line-height:1.38;white-space:pre-wrap;overflow-wrap:anywhere}
+.icons{display:flex;gap:16px;color:#8a8a93;font-size:13px;margin-top:6px;align-items:center}
+.icons svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2;vertical-align:-4px}
+.nav{display:flex;justify-content:space-between;align-items:center;margin-top:12px;color:var(--sub);font-size:14px}
+button,.btn{font:600 15px "Be Vietnam Pro",sans-serif;min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible,.btn:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.primary{background:var(--hot);border-color:var(--hot);color:#fff}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px;margin-bottom:16px}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+label{display:grid;gap:4px;font-size:13px;color:var(--sub)}
+input,select,textarea{font:16px "Be Vietnam Pro",sans-serif;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);width:100%}
+textarea{min-height:110px;resize:vertical}
+.post{border-top:1px solid var(--line);padding-top:14px;margin-top:14px;display:grid;gap:10px}
+.post:first-of-type{border-top:0;margin-top:0;padding-top:0}
+.ph{display:flex;justify-content:space-between;align-items:center;font-weight:600}
+.ph .x{min-height:36px;padding:0 10px;font-size:13px}
+.chk{display:flex;gap:8px;align-items:center;color:var(--ink);font-size:14px}
+.chk input{width:20px;height:20px}
+.actions{display:flex;flex-wrap:wrap;gap:10px}
+.note{font-size:13px;color:var(--sub);margin:10px 0 0}
+pre{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px;font-size:13px;max-height:220px;overflow:auto;white-space:pre-wrap}
+.toast{min-height:20px;font-size:14px;color:var(--acc)}
+@media(max-width:860px){.wrap{grid-template-columns:minmax(0,1fr)}.stage{position:static;max-width:340px;margin:auto;width:100%;order:-1}}
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>Soạn video thread</h1>
+  <p>Gõ bài viết và bình luận, xem trước thẻ ngay bên cạnh, rồi bấm “Tạo video trên GitHub”. GitHub tự dựng video có giọng đọc trong 1 đến 3 phút.</p>
+</header>
+<main class="wrap">
+  <section>
+    <div class="panel">
+      <div class="row">
+        <label>Tên video (tên file)<input id="title" value="luong-15-trieu"></label>
+        <label>Giọng đọc<select id="voice"><option value="vi-VN-HoaiMyNeural">Nữ, HoaiMy</option><option value="vi-VN-NamMinhNeural">Nam, NamMinh</option><option value="none">Không đọc</option></select></label>
+        <label>Tốc độ đọc<select id="rate"><option>+0%</option><option selected>+10%</option><option>+20%</option><option>+30%</option></select></label>
+        <label>Giao diện thẻ<select id="theme"><option value="dark">Tối</option><option value="light">Sáng</option></select></label>
+      </div>
+    </div>
+    <div class="panel" id="posts"></div>
+    <div class="actions" style="margin-bottom:16px"><button id="add">+ Thêm bình luận</button></div>
+    <div class="panel">
+      <div class="actions">
+        <a class="btn primary" id="go" href="#" target="_blank" rel="noopener">Tạo video trên GitHub</a>
+        <button id="copy">Sao chép kịch bản</button>
+        <a class="btn" href="https://github.com/thangtx1106-boop/threads-video-tool/actions/workflows/make-video.yml" target="_blank" rel="noopener">Xem video đã tạo</a>
+      </div>
+      <p class="note">Nút đỏ mở trang tạo file trên GitHub với kịch bản đã điền sẵn: chỉ cần bấm “Commit changes”. Sau đó vào “Xem video đã tạo”, mở lần chạy mới nhất và tải video ở mục Artifacts.</p>
+      <div class="toast" id="toast" aria-live="polite"></div>
+      <details><summary>Xem kịch bản</summary><pre id="out"></pre></details>
+    </div>
+  </section>
+  <aside class="stage">
+    <div class="phone" id="phone"></div>
+    <div class="nav"><button id="prev" aria-label="Thẻ trước">‹</button><span id="pos"></span><button id="next" aria-label="Thẻ sau">›</button></div>
+    <p class="note">Nội dung mẫu, sửa thoải mái. Màu nền trong video được chọn theo nội dung.</p>
+  </aside>
+</main>
+<script>
+{
+const REPO='thangtx1106-boop/threads-video-tool';
+const COLS=['#ff6384','#ff9f40','#ffcd56','#4bc0c0','#36a2eb','#9966ff','#2ecc71','#e74c3c'];
+let posts=[
+ {handle:'minh.anh.92',verified:true,time:'2 giờ',likes:'12,4K',replies:'856',text:'Lương 15 triệu ở Hà Nội thì sống thế nào cho đủ ạ? 😭 Tiền nhà 4 triệu, ăn uống 4 triệu, xăng xe điện nước thêm 1,5 triệu nữa. Cuối tháng chẳng còn đồng nào để tiết kiệm...'},
+ {handle:'tuan.dev',verified:false,time:'1 giờ',likes:'3,2K',replies:'',text:'Nấu cơm mang đi làm là tiết kiệm được ngay 2 triệu bạn ạ. Mình làm 2 năm rồi, cuối năm dư được hẳn 30 triệu 💪'},
+ {handle:'hoa.nguyen',verified:false,time:'45 phút',likes:'1,1K',replies:'',text:'Ở ghép với bạn đi, tiền nhà còn một nửa thôi. Hồi mới ra trường mình cũng vậy.'}
+];
+let cur=0;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+try{const saved=JSON.parse(localStorage.getItem('tvt-draft')||'null');if(saved&&saved.posts){posts=saved.posts;['title','voice','rate','theme'].forEach(k=>{if(saved[k])$(k).value=saved[k]})}}catch(e){}
+const hash=s=>{let h=0;for(const c of s)h=(h*31+c.codePointAt(0))>>>0;return h};
+const ico={heart:'<path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/>',chat:'<path d="M20 12a8 8 0 1 1-3.2-6.4A8 8 0 0 1 20 12zM5 20l2-3"/>',re:'<rect x="3" y="7" width="18" height="10" rx="5"/>',send:'<path d="M3 4l18 8-18 8 4-8z"/>'};
+const svg=k=>`<svg viewBox="0 0 24 24" aria-hidden="true">${ico[k]}</svg>`;
+function renderForm(){
+  $('posts').innerHTML=posts.map((p,i)=>`<div class="post" data-i="${i}">
+   <div class="ph"><span>${i===0?'Bài chính':'Bình luận '+i}</span>${posts.length>1?`<button class="x" data-del="${i}">Xóa</button>`:''}</div>
+   <div class="row"><label>Tên tài khoản<input data-k="handle" value="${esc(p.handle)}"></label>
+   <label>Thời gian<input data-k="time" value="${esc(p.time)}" placeholder="2 giờ"></label>
+   <label>Lượt thích<input data-k="likes" value="${esc(p.likes)}" placeholder="1,2K"></label>
+   <label>Bình luận<input data-k="replies" value="${esc(p.replies)}" placeholder="85"></label></div>
+   <label class="chk"><input type="checkbox" data-k="verified" ${p.verified?'checked':''}> Tích xanh</label>
+   <label>Nội dung<textarea data-k="text">${esc(p.text)}</textarea></label></div>`).join('');
+}
+function renderCard(){
+  cur=Math.max(0,Math.min(cur,posts.length-1));
+  const p=posts[cur],h=hash(p.handle||'?'),c1=COLS[h%8],c2=COLS[(h>>3)%8];
+  const g=COLS[hash(posts[0].text)%8],g2=COLS[(hash(posts[0].text)>>4)%8];
+  $('phone').style.background=`linear-gradient(color-mix(in srgb,${g} 55%,#000),color-mix(in srgb,${g2} 55%,#000))`;
+  $('phone').classList.toggle('light-card',$('theme').value==='light');
+  $('phone').innerHTML=`<div class="card"><div class="av" style="background:linear-gradient(${c1},${c2})">${esc((p.handle||'?')[0].toUpperCase())}</div>
+   <div class="who">${esc(p.handle||'nguoidung')}${p.verified?'<span class="tick"><svg viewBox="0 0 24 24" width="10" height="10"><path d="M5 12l5 5 9-10" stroke="#fff" stroke-width="4" fill="none"/></svg></span>':''}<small>${esc(p.time)}</small></div>
+   <div class="body">${esc(p.text||'…')}</div>
+   <div class="icons"><span>${svg('heart')} ${esc(p.likes)}</span><span>${svg('chat')} ${esc(p.replies)}</span><span>${svg('re')}</span><span>${svg('send')}</span></div></div>`;
+  $('pos').textContent=`Thẻ ${cur+1} / ${posts.length}`;
+}
+function script(){
+  const L=['# Tạo từ trang soạn video',`title: ${$('title').value}`,`voice: ${$('voice').value}`,`rate: ${$('rate').value}`,`theme: ${$('theme').value}`,''];
+  for(const p of posts){
+    if(!p.text.trim())continue;
+    L.push('---',`@${(p.handle||'nguoidung').replace(/^@/,'')}${p.verified?' ✓':''}`);
+    for(const k of ['time','likes','replies'])if(p[k])L.push(`${k}: ${p[k]}`);
+    L.push(p.text.trim(),'');
+  }
+  return L.join('\n');
+}
+const slug=s=>(s||'video').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/đ/gi,'d').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'video';
+function sync(){
+  const s=script();$('out').textContent=s;
+  $('go').href=`https://github.com/${REPO}/new/main?filename=${encodeURIComponent('scripts/'+slug($('title').value)+'.txt')}&value=${encodeURIComponent(s)}`;
+  renderCard();
+  try{localStorage.setItem('tvt-draft',JSON.stringify({posts,title:$('title').value,voice:$('voice').value,rate:$('rate').value,theme:$('theme').value}))}catch(e){}
+}
+$('posts').addEventListener('input',e=>{const box=e.target.closest('.post');if(!box||!e.target.dataset.k)return;const i=+box.dataset.i,k=e.target.dataset.k;posts[i][k]=e.target.type==='checkbox'?e.target.checked:e.target.value;cur=i;sync()});
+$('posts').addEventListener('focusin',e=>{const box=e.target.closest('.post');if(box&&+box.dataset.i!==cur){cur=+box.dataset.i;renderCard()}});
+$('posts').addEventListener('click',e=>{const d=e.target.dataset.del;if(d!==undefined){posts.splice(+d,1);renderForm();sync()}});
+$('add').addEventListener('click',()=>{posts.push({handle:'nguoi.binh.luan',verified:false,time:'',likes:'',replies:'',text:''});cur=posts.length-1;renderForm();sync();document.querySelector(`.post[data-i="${cur}"] textarea`).focus()});
+['title','voice','rate','theme'].forEach(id=>$(id).addEventListener('input',sync));
+$('prev').addEventListener('click',()=>{cur--;renderCard()});
+$('next').addEventListener('click',()=>{cur++;renderCard()});
+document.addEventListener('keydown',e=>{if(e.target.matches('input,textarea,select'))return;if(e.key==='ArrowLeft'){cur--;renderCard()}if(e.key==='ArrowRight'){cur++;renderCard()}});
+$('copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(script());$('toast').textContent='Đã sao chép kịch bản.'}catch(e){$('toast').textContent='Trình duyệt chặn sao chép, hãy mở “Xem kịch bản” và chép tay.'}});
+renderForm();sync();
+}
+</script>
+</body>
+</html>

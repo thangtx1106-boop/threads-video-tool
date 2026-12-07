@@ -4,6 +4,9 @@ Biến một bài viết dạng thread (bài chính + bình luận) thành **vid
 
 Mỗi bài/bình luận hiện thành một thẻ bài viết trên nền màu (hoặc video/ảnh nền của bạn), giọng đọc AI đọc nội dung, có thể thêm nhạc nền. Kết quả là file MP4 1080×1920 để đăng TikTok, Reels, Shorts.
 
+## Trang soạn video
+Có một trang web để gõ bài, xem trước thẻ và gửi sang GitHub bằng một nút: `docs/editor.html` (mở bằng trình duyệt).
+
 ## Cách dùng nhanh
 
 ### Cách 1: Viết kịch bản (khuyên dùng)
