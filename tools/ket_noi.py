@@ -30,10 +30,12 @@ TIKTOK_REDIRECT = "https://threads-video-tool.vercel.app/tiktok-callback.html"
 def ask(label: str, name: str, hidden: bool = False, acc: str = "") -> str:
     cur = env(name, acc)
     if cur:
-        v = input(f"{label} [Enter = giữ cái đã lưu]: ").strip()
+        v = re.sub(r"[\x00-\x1f\x7f\s]", "", input(f"{label} [Enter = giữ cái đã lưu]: "))
         return v or cur
     while True:
-        v = (getpass.getpass if hidden else input)(f"{label}: ").strip()
+        # Trên Windows, ô gõ ẩn không nhận Ctrl+V (ra ký tự lạ), nên dùng ô gõ thường
+        ask_fn = getpass.getpass if hidden and sys.platform != "win32" else input
+        v = re.sub(r"[\x00-\x1f\x7f\s]", "", ask_fn(f"{label}: "))
         if v:
             return v
 
@@ -44,7 +46,7 @@ def youtube(acc: str = ""):
     if acc:
         print("Kênh phụ có thể dùng chung Client ID/secret với kênh chính: cứ Enter. Khi Google hỏi, chọn đúng kênh này.")
     cid = ask("Client ID", "YOUTUBE_CLIENT_ID", acc=acc)
-    csec = ask("Client secret (gõ không hiện chữ)", "YOUTUBE_CLIENT_SECRET", hidden=True, acc=acc)
+    csec = ask("Client secret ", "YOUTUBE_CLIENT_SECRET", hidden=True, acc=acc)
     got: dict = {}
 
     class H(http.server.BaseHTTPRequestHandler):
@@ -95,7 +97,7 @@ def tiktok(acc: str = ""):
         print("Tài khoản phụ dùng chung app với tài khoản chính: cứ Enter. Nhớ đăng xuất TikTok trên trình duyệt "
               "rồi đăng nhập đúng tài khoản này khi trang TikTok mở ra.")
     ck = ask("Client key", "TIKTOK_CLIENT_KEY", acc=acc)
-    cs = ask("Client secret (gõ không hiện chữ)", "TIKTOK_CLIENT_SECRET", hidden=True, acc=acc)
+    cs = ask("Client secret ", "TIKTOK_CLIENT_SECRET", hidden=True, acc=acc)
     state = secrets.token_urlsafe(12)
     url = "https://www.tiktok.com/v2/auth/authorize/?" + urllib.parse.urlencode({
         "client_key": ck, "scope": "user.info.basic,video.upload,video.publish,video.list", "response_type": "code",
@@ -129,7 +131,7 @@ def telegram():
 
     print("== Kết nối bot Telegram ==")
     print("1. Mở Telegram, tìm @BotFather, gửi /newbot, đặt tên. BotFather trả về một TOKEN.")
-    print("2. Dán token vào đây (gõ không hiện chữ). Token chỉ lưu trên máy này, đừng gửi cho ai.")
+    print("2. Dán token vào đây . Token chỉ lưu trên máy này, đừng gửi cho ai.")
     tok = ask("Token bot", "TELEGRAM_BOT_TOKEN", hidden=True)
     os.environ["TELEGRAM_BOT_TOKEN"] = tok
     try:
@@ -157,7 +159,7 @@ def telegram():
 def claude():
     print("== Khóa Claude API (để AI viết tiếp Phần 2/3) ==")
     print("Tạo khóa tại https://platform.claude.com/ (mục API keys). Khóa tính phí theo lượng dùng, chỉ lưu trên máy này.")
-    k = ask("Khóa (sk-ant-..., gõ không hiện chữ)", "ANTHROPIC_API_KEY", hidden=True)
+    k = ask("Khóa (sk-ant-...)", "ANTHROPIC_API_KEY", hidden=True)
     save_key("ANTHROPIC_API_KEY", k)
     print("✅ Đã lưu khóa. Nếu chưa cài thư viện: .venv\\Scripts\\pip install anthropic")
 
