@@ -82,6 +82,8 @@ dang_cheo_moi_lan: 2
 
 # ===== TELEGRAM (kết nối: ket-noi.bat, chọn 4) =====
 telegram: yes
+# yes = mọi video làm xong (tự động hoặc trong Studio) đều gửi về Telegram để xem/tải
+gui_video_tele: yes
 # yes = gửi video + kịch bản về Telegram, bạn bấm ✅ Đăng / ❌ Bỏ rồi tool mới đăng
 duyet_qua_telegram: yes
 cho_duyet_phut: 20            # chờ bạn bấm bao lâu; quá giờ thì lần chạy sau đăng khi bạn đã bấm

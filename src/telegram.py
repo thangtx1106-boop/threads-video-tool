@@ -76,6 +76,17 @@ def send_video(path: Path, caption: str = "") -> dict | None:
         return json.loads(r.read().decode()).get("result")
 
 
+def share_video(path: Path, caption: str = "") -> bool:
+    """Gửi video về Telegram để xem/tải; file quá 50 MB thì chỉ báo tên file và đường dẫn trên máy."""
+    path = Path(path)
+    if not path.exists():
+        return False
+    if send_video(path, caption) is None:
+        send(f"🎬 Video mới: {path.name} ({path.stat().st_size // (1024 * 1024)} MB, quá 50 MB nên bot không gửi được).\n"
+             f"File ở trên máy: {path}\n\n{caption}"[:4000])
+    return True
+
+
 # ---------- duyệt 1 chạm ----------
 
 def load_pending() -> dict:

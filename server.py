@@ -296,6 +296,25 @@ def run_job(job: dict):
         job.update(state="completed", conclusion="cancelled")
     else:
         job.update(state="completed", conclusion="success" if code == 0 and job["out"].exists() else "failure")
+        if job["conclusion"] == "success":
+            threading.Thread(target=send_to_telegram, args=(job,), daemon=True).start()
+
+
+def send_to_telegram(job: dict):
+    """Video làm trong Studio cũng gửi về Telegram (nếu đã kết nối bot và gui_video_tele: yes)."""
+    try:
+        import auto_run
+        import telegram
+
+        auto_run.load_keys()
+        cfg = auto_run.load_config()
+        if not telegram.ready() or not auto_run.yes(cfg.get("telegram", "yes")) \
+                or not auto_run.yes(cfg.get("gui_video_tele", "yes")):
+            return
+        telegram.share_video(job["out"], "🎬 Video vừa làm trong Studio")
+        job["log"].append("Đã gửi video về Telegram.")
+    except Exception as e:  # noqa: BLE001
+        job["log"].append(f"Không gửi được video về Telegram: {e}")
 
 
 def job_status(job: dict) -> dict:

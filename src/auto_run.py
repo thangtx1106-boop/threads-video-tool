@@ -481,6 +481,15 @@ def main() -> int:
         elif platforms:
             failed |= post_to(platforms, out, meta, cfg, rec, lines)
             notes += [k for k in rec.get("posts", {})]
+        if tg and not approve and yes(cfg.get("gui_video_tele", "yes")):
+            posts = rec.get("posts", {})
+            status = ("Đã đăng: " + ", ".join(f"{k} {v.get('url', '') if isinstance(v, dict) else v}"
+                                               for k, v in posts.items())) if posts else "Chưa đăng lên mạng xã hội."
+            try:
+                telegram.share_video(out, f"{meta['caption']}\n\n{status}")
+                lines.append("- 📨 Đã gửi video về Telegram.")
+            except Exception as e:  # noqa: BLE001
+                lines.append(f"- ⚠️ Không gửi được video về Telegram: {e}")
         if a.dry_run:
             notes.append("thu-khong-dang")
         if part == 1:
