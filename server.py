@@ -168,7 +168,9 @@ def auto_run_now() -> bool:
     (ROOT / "auto" / "log").mkdir(parents=True, exist_ok=True)
     f = open(ROOT / "auto" / "log" / time.strftime("%Y%m%d-%H%M.txt"), "w", encoding="utf-8")
     env = {**os.environ, "PYTHONIOENCODING": "utf-8"}
-    AUTO_PROC["p"] = subprocess.Popen([sys.executable, str(ROOT / "src" / "auto_run.py")], cwd=str(ROOT),
+    venv = ROOT / ".venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+    py = str(venv) if venv.exists() else sys.executable
+    AUTO_PROC["p"] = subprocess.Popen([py, str(ROOT / "src" / "auto_run.py")], cwd=str(ROOT),
                                       stdout=f, stderr=subprocess.STDOUT, env=env)
     return True
 

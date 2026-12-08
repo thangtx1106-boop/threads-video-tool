@@ -484,5 +484,16 @@ def main() -> int:
     return 1 if failed else 0
 
 
+def _use_venv():
+    """Chạy bằng Python của máy (thiếu thư viện) thì tự chuyển sang Python riêng của tool trong .venv."""
+    venv = ROOT / ".venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+    if venv.exists() and Path(sys.prefix).resolve() != (ROOT / ".venv").resolve() and not os.environ.get("TVT_IN_VENV"):
+        import subprocess
+
+        env = {**os.environ, "TVT_IN_VENV": "1", "PYTHONIOENCODING": "utf-8"}
+        sys.exit(subprocess.call([str(venv), str(Path(__file__).resolve()), *sys.argv[1:]], env=env))
+
+
 if __name__ == "__main__":
+    _use_venv()
     sys.exit(main())
