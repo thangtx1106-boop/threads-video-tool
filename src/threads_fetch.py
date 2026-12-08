@@ -84,6 +84,8 @@ def to_post(p: dict) -> dict | None:
         "replies": fmt_count(info.get("direct_reply_count")),
         "time": fmt_age(p.get("taken_at")),
         "reply_to": ((info.get("reply_to_author") or {}).get("username") or ""),
+        "replies_n": int(info.get("direct_reply_count") or 0),
+        "taken_at": int(p.get("taken_at") or 0),
     }
 
 

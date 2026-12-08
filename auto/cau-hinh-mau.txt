@@ -1,0 +1,50 @@
+# ===== CẤU HÌNH CHẠY TỰ ĐỘNG =====
+# Sửa file này ngay trên GitHub (bấm biểu tượng cây bút), xong bấm "Commit changes".
+# Dòng bắt đầu bằng # là ghi chú. Mỗi dòng dạng   tên: giá trị
+
+# Bật/tắt chạy tự động theo lịch (yes / no)
+bat: yes
+
+# TỰ LỌC CHỦ ĐỀ HOT (yes / no): tool tự xem bảng tin Threads và các từ khóa đang hot ở Việt Nam
+# (Google Trends), rồi chọn bài nhiều tương tác nhất. Không cần điền tài khoản hay chủ đề.
+tu_loc_hot: yes
+
+# Chỉ lấy bài tiếng Việt (yes / no)
+chi_tieng_viet: yes
+
+# (Tùy chọn) Lấy thêm bài từ các tài khoản Threads này (không có @, cách nhau bằng dấu phẩy) Threads này (không có @, cách nhau bằng dấu phẩy)
+tai_khoan:
+# ví dụ:  tai_khoan: ten.tai.khoan.1, ten.tai.khoan.2
+
+# (Tùy chọn) Tìm thêm bài theo chủ đề / từ khóa (cách nhau bằng dấu phẩy).
+# Threads thường bắt đăng nhập mới cho tìm kiếm: xem HUONG-DAN-TU-DONG.md, mục "Tìm theo chủ đề".
+chu_de:
+
+# Điều kiện để coi là bài "hot"
+tim_toi_thieu: 300          # ít nhất bao nhiêu tim
+binh_luan_toi_thieu: 5      # ít nhất bao nhiêu bình luận (để có nội dung làm video)
+bai_moi_trong_gio: 72       # chỉ lấy bài đăng trong vòng bấy nhiêu giờ
+
+# Mỗi lần chạy làm mấy video
+so_video_moi_lan: 1
+
+# Đăng lên đâu: tiktok, youtube (cách nhau bằng dấu phẩy). Để trống = chỉ tạo video, không đăng.
+dang_len: tiktok, youtube
+
+# TikTok: "nhap" = gửi vào hộp thư TikTok, bạn mở app bấm Đăng (dùng được ngay)
+#         "thang" = đăng thẳng (app chưa được TikTok duyệt thì video chỉ ở chế độ riêng tư)
+tiktok_cach_dang: nhap
+
+# YouTube: public / unlisted / private
+youtube_che_do: public
+
+# Chú thích kèm video. {noi_dung} = đoạn đầu bài Threads, {tac_gia} = tên tác giả
+chu_thich: {noi_dung} #threads #xuhuong #fyp
+tieu_de_youtube: {noi_dung} #shorts
+
+# Tùy chọn video (giống kịch bản)
+voice: vi-VN-HoaiMyNeural
+theme: dark
+top: 8                       # số bình luận nhiều tim nhất đưa vào video
+background:
+music:

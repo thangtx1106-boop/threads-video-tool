@@ -3,3 +3,8 @@ __pycache__/
 *.pyc
 .venv/
 assets/fonts/
+auto/cau-hinh.txt
+auto/da-lam.txt
+auto/khoa.env
+auto/log/
+.threads-profile/
