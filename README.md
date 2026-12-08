@@ -55,6 +55,10 @@ Nội dung bình luận thứ nhất.
 - Bỏ video nền (`.mp4`) hoặc ảnh vào `assets/backgrounds/`, nhạc (`.mp3`) vào `assets/music/`. Tool tự chọn ngẫu nhiên và tự cắt về khung dọc.
 - Chỉ dùng video/nhạc bạn có quyền sử dụng.
 
+## Tự động lấy bài hot và đăng TikTok / YouTube
+Bấm đúp **tu-dong.bat**: tool tự tìm bài Threads đang hot (tự lọc theo từ khóa đang hot ở Việt Nam), tạo video và đăng.
+Kết nối tài khoản bằng **ket-noi.bat**, đặt giờ chạy bằng **cai-lich.bat**. Chi tiết từng bước: [HUONG-DAN-TU-DONG.md](HUONG-DAN-TU-DONG.md).
+
 ## Chạy trên máy tính (localhost)
 Windows: bấm đúp **start.bat**. Lần đầu tool tự cài thư viện và font (cần có Python 3.10 trở lên), rồi mở http://localhost:8765 trong trình duyệt.
 Video lưu ở thư mục `out/`. Video nền bỏ vào `assets/backgrounds/`, nhạc vào `assets/music/`.
