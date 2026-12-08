@@ -182,6 +182,29 @@ def auto_save_settings(d: dict):
         bao_cao.set_config("hashtag_chu_de", "yes" if d.get("topic_tag") else "no")
 
 
+def auto_progress(log: Path) -> dict | None:
+    """Đọc các dòng '@@ từ đến việc' do auto_run in ra; trong lúc ghép video thì nhích theo số thẻ đã đọc."""
+    lines = log.read_text(encoding="utf-8", errors="replace").splitlines()
+    idx = max((i for i, l in enumerate(lines) if l.startswith("@@ ")), default=-1)
+    if idx < 0:
+        return None
+    parts = lines[idx].split(" ", 3)
+    try:
+        a, b = float(parts[1]), float(parts[2])
+    except (IndexError, ValueError):
+        return None
+    text = parts[3] if len(parts) > 3 else ""
+    frac, tail = 0.0, lines[idx + 1:]
+    total = next((int(m.group(1)) for l in tail for m in [re.search(r"\[i\] (\d+) thẻ", l)] if m), 0)
+    done = sum(1 for l in tail if re.match(r"\s+thẻ \d+:", l))
+    if total:
+        frac = 0.85 * min(1, done / total)
+        text += f" (thẻ {done}/{total})"
+    if any("Đang ghép video" in l for l in tail):
+        frac, text = 0.9, text.split(" (")[0] + " (đang ghép)"
+    return {"pct": round(a + (b - a) * frac), "text": text}
+
+
 def auto_status() -> dict:
     keys_mod()
     import bao_cao
@@ -192,9 +215,13 @@ def auto_status() -> dict:
     last = ""
     if logs:
         lines = logs[-1].read_text(encoding="utf-8", errors="replace").splitlines()
-        last = "\n".join(l for l in lines if l.strip())[-2500:]
+        last = "\n".join(l for l in lines if l.strip() and not l.startswith("@@ "))[-2500:]
     p = AUTO_PROC.get("p")
-    return {"on": bao_cao.is_on(load_config()), "running": bool(p and p.poll() is None), "last": last,
+    running = bool(p and p.poll() is None)
+    prog = auto_progress(logs[-1]) if logs else None
+    if prog and prog["pct"] < 100 and time.time() - logs[-1].stat().st_mtime < 180:
+        running = True  # đang chạy theo lịch (không do nút Chạy ngay)
+    return {"on": bao_cao.is_on(load_config()), "running": running, "last": last, "progress": prog,
             "settings": auto_settings(),
             "last_time": time.strftime("%H:%M %d/%m", time.localtime(logs[-1].stat().st_mtime)) if logs else ""}
 

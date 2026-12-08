@@ -140,6 +140,11 @@ def make_meta(data: dict, cfg: dict, topic: str = "") -> dict:
     return {"caption": caption, "yt_title": yt, "tags": tags}
 
 
+def progress(a: float, b: float, text: str):
+    """Dòng tiến độ cho thanh tiến độ trên Studio: '@@ <từ %> <đến %> <việc đang làm>'."""
+    print(f"@@ {a:.0f} {b:.0f} {text}", flush=True)
+
+
 def summary(lines: list[str]):
     text = "\n".join(lines) + "\n"
     print(text)
@@ -347,6 +352,7 @@ def main() -> int:
             failed |= dang_cheo.run(db, cfg, lines)
 
     # 1) việc cần làm: phần tiếp cho video viral trước, rồi bài hot mới
+    progress(2, 15, "Đang tìm bài hot trên Threads..." if not a.url else "Chuẩn bị bài từ link...")
     jobs: list[dict] = []
     if not a.url and yes(cfg.get("lam_phan_tiep", "yes")):
         for parent in theo_doi.need_next_part(db, cfg)[:per_run]:
@@ -384,6 +390,7 @@ def main() -> int:
         return 0
 
     # 2) tạo video + duyệt / đăng
+    slot = 80 / max(1, min(per_run, len(jobs)))
     made = 0
     OUT.mkdir(exist_ok=True)
     results = []
@@ -391,6 +398,8 @@ def main() -> int:
     for job in jobs:
         if made >= per_run:
             break
+        base = 15 + made * slot
+        progress(base, base + slot * 0.15, f"Video {made + 1}/{min(per_run, len(jobs))}: đang lấy bài và bình luận...")
         if job["kind"] == "part":
             parent = job["parent"]
             got = make_part(parent, db, cfg, lines)
@@ -426,6 +435,7 @@ def main() -> int:
                 continue
             sc = build_script(data, cfg)
         out = OUT / f"{rid}.mp4"
+        progress(base + slot * 0.15, base + slot * 0.85, f"Video {made + 1}: đang đọc giọng và ghép video...")
         try:
             build_video(sc, out)
         except BaseException as e:  # noqa: BLE001  (make_video dùng SystemExit khi lỗi)
@@ -448,6 +458,7 @@ def main() -> int:
         lines.append(f"- ✅ Đã tạo video `{out.name}` ({len(data.get('replies') or [])} bình luận)")
         lines.append(f"- Chú thích: {meta['caption']}")
         notes = []
+        progress(base + slot * 0.85, base + slot, f"Video {made + 1}: đang đăng / gửi duyệt...")
         if approve:
             extra = [f"(Phần {part}: {data.get('mode', '')})"] if part > 1 else []
             try:
@@ -473,6 +484,7 @@ def main() -> int:
 
     # 3) chờ bạn bấm duyệt (tối đa cho_duyet_phut); chưa bấm thì lần chạy sau xử lý tiếp
     if asked:
+        progress(96, 99, "Đang chờ bạn bấm duyệt trên Telegram...")
         wait = as_int(cfg.get("cho_duyet_phut"), 20) * 60
         print(f"[i] Đang chờ duyệt trên Telegram (tối đa {wait // 60} phút)...")
         end = time.time() + wait
@@ -487,6 +499,7 @@ def main() -> int:
         if asked:
             lines.append(f"\n⏳ Còn {len(asked)} video chưa duyệt: bấm nút trên Telegram, lần chạy sau tool sẽ đăng.")
 
+    progress(100, 100, f"Xong: {made} video")
     (OUT / "ket-qua.json").write_text(json.dumps(results, ensure_ascii=False, indent=1), encoding="utf-8")
     summary(lines)
     if failed and tg and yes(cfg.get("bao_loi_ngay", "yes")):
