@@ -7,6 +7,8 @@ button{font-size:18px;padding:10px 20px;border-radius:8px;border:0;background:#f
 <script>
 const q=new URLSearchParams(location.search),code=q.get('code'),err=q.get('error_description')||q.get('error');
 const $=id=>document.getElementById(id);
+const st=q.get('state')||'';const lm=st.match(/^local(\d+)-/);
+if(code&&lm){location.replace(`http://127.0.0.1:${lm[1]}/oauth/tiktok?code=${encodeURIComponent(code)}&state=${encodeURIComponent(st)}`);}
 if(code){$('m').textContent='Bấm "Sao chép mã", quay lại cửa sổ đen trên máy tính, dán vào rồi bấm Enter. Mã dùng được vài phút.';$('c').textContent=code;}
 else{$('t').textContent='Chưa nhận được mã';$('m').textContent=err||'Hãy chạy lại công cụ kết nối.';$('c').remove();$('b').remove();}
 $('b')&&($('b').onclick=()=>navigator.clipboard.writeText(code).then(()=>$('b').textContent='Đã sao chép ✓'));
