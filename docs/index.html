@@ -165,6 +165,14 @@ dialog::backdrop{background:#0009}
       <div class="bar"><i id="barI"></i></div>
       <div class="result" id="result"></div>
     </section>
+    <section class="panel" id="autoPanel" hidden>
+      <h2>Chế độ tự động</h2>
+      <div class="acc"><span><b>Tự tìm bài hot, tạo video và đăng theo lịch</b><br><small id="autoSt">…</small></span>
+        <button id="autoTog">…</button></div>
+      <div class="line" style="margin-top:8px"><button id="autoRun">Chạy ngay 1 lần</button><small class="note" id="autoInfo"></small></div>
+      <pre class="log" id="autoLog" hidden></pre>
+      <p class="note">Giờ chạy đặt bằng cai-lich.bat. Bật/tắt cũng làm được từ bot Telegram (/menu) hoặc file bat-tat-tu-dong.bat.</p>
+    </section>
     <section class="panel" id="pubPanel" hidden>
       <h2>Đăng lên mạng xã hội</h2>
       <div class="acc"><span><b>YouTube</b> <small id="ytSt">…</small></span><button data-con="youtube">Kết nối YouTube</button></div>
@@ -326,6 +334,14 @@ $('conGo').onclick=async()=>{
     if(conKind==='youtube'){$('conMsg').textContent='Đã mở trang Google: đăng nhập, chọn kênh và bấm Cho phép. Xong thì đóng hộp này.';$('conGo').textContent='Kiểm tra lại';$('conGo').onclick=()=>{loadAccounts();setTimeout(()=>{if(window._acc&&window._acc.youtube.connected){$('conDlg').close();log('Đã kết nối YouTube')}else $('conMsg').textContent='Chưa thấy kết nối, hãy hoàn tất trên trang Google rồi bấm lại.'},700)}}
     else{$('conMsg').textContent='Đã mở trang TikTok: đăng nhập và bấm Cho phép. Nếu trang hiện ra một mã, sao chép và dán vào ô dưới.';$('conCodeBox').hidden=false;$('conGo').textContent='Xác nhận mã'}
   }catch(e){$('conMsg').textContent=e.message}};
+function loadAuto(){fetch('/api/auto').then(r=>r.json()).then(a=>{if(a.on===undefined)return;
+  $('autoSt').textContent=a.on?'Đang BẬT':'Đang TẮT';$('autoSt').classList.toggle('ok',a.on);
+  $('autoTog').textContent=a.on?'Tắt tự động':'Bật tự động';$('autoTog').classList.toggle('primary',!a.on);$('autoTog').dataset.on=a.on?'1':'';
+  $('autoRun').disabled=a.running;$('autoInfo').textContent=a.running?'Đang chạy… (vài phút)':(a.last_time?'Lần chạy gần nhất: '+a.last_time:'');
+  if(a.last){$('autoLog').hidden=false;$('autoLog').textContent=a.last}
+  if(a.running)setTimeout(loadAuto,5000)}).catch(()=>{})}
+$('autoTog').onclick=async()=>{await fetch('/api/auto',{method:'POST',body:JSON.stringify({on:!$('autoTog').dataset.on})});loadAuto()};
+$('autoRun').onclick=async()=>{const j=await (await fetch('/api/auto/run',{method:'POST',body:'{}'})).json();log(j.ok?'Đã bắt đầu chạy tự động 1 lần':j.message);setTimeout(loadAuto,800)};
 function defaultMeta(){const t=(posts[0]&&posts[0].text||'').replace(/\s+/g,' ').trim();const short=t.length<=90?t:t.slice(0,87).replace(/\s+\S*$/,'')+'...';return{title:$('ytTitle').value.trim()||(short+' #shorts').slice(0,100),caption:$('caption').value.trim()||short+' #threads'}}
 async function publishJob(job){
   const targets=[];if($('pubYt').checked)targets.push('youtube');if($('pubTt').checked)targets.push('tiktok');
@@ -357,7 +373,7 @@ $('upFile').addEventListener('change',async e=>{
 });
 fetch('/api/config').then(r=>r.json()).then(j=>{apiReady=!!j.ready;isLocal=!!j.local;
   if(isLocal){$('localNote').hidden=false;$('ghLinks').hidden=true;document.querySelector('.brand p').textContent='Đang chạy trên máy của bạn · video lưu ở '+j.folder;
-    loadAssets(true);updBg();$('pubPanel').hidden=false;loadAccounts();
+    loadAssets(true);updBg();$('pubPanel').hidden=false;loadAccounts();$('autoPanel').hidden=false;loadAuto();
     $('cfgNote').textContent='Đang chạy trên máy, không cần mật khẩu.';return}$('cfgNote').textContent=apiReady?'Máy chủ đã sẵn sàng tạo video trực tiếp.':'Máy chủ chưa được cài (thiếu GITHUB_TOKEN, APP_PASSWORD). Nút Tạo video sẽ mở GitHub để bạn bấm Commit.'}).catch(()=>{$('cfgNote').textContent='Không kết nối được máy chủ; nút Tạo video sẽ mở GitHub.'});
 $('results').addEventListener('click',e=>{if(isLocal){e.preventDefault();fetch('/api/open-folder')}});
 $('openSet').onclick=()=>{$('pw').value=pw();$('setDlg').showModal()};

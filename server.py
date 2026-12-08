@@ -134,6 +134,45 @@ def run_publish(job: dict, targets: list[str], meta: dict):
         except Exception as e:  # noqa: BLE001
             item.update(state="error", note=str(e)[:300])
 
+# ---------------------------------------------------------------- chế độ tự động (bật/tắt, chạy ngay)
+AUTO_PROC: dict = {}
+
+
+def auto_status() -> dict:
+    keys_mod()
+    import bao_cao
+    from auto_run import load_config
+
+    logs = sorted((ROOT / "auto" / "log").glob("2*.txt"), key=lambda f: f.stat().st_mtime) \
+        if (ROOT / "auto" / "log").exists() else []
+    last = ""
+    if logs:
+        lines = logs[-1].read_text(encoding="utf-8", errors="replace").splitlines()
+        last = "\n".join(l for l in lines if l.strip() and not l.startswith("[i]"))[-1500:]
+    p = AUTO_PROC.get("p")
+    return {"on": bao_cao.is_on(load_config()), "running": bool(p and p.poll() is None), "last": last,
+            "last_time": time.strftime("%H:%M %d/%m", time.localtime(logs[-1].stat().st_mtime)) if logs else ""}
+
+
+def auto_set(on: bool):
+    keys_mod()
+    import bao_cao
+
+    bao_cao._set_bat("yes" if on else "no")
+
+
+def auto_run_now() -> bool:
+    p = AUTO_PROC.get("p")
+    if p and p.poll() is None:
+        return False
+    (ROOT / "auto" / "log").mkdir(parents=True, exist_ok=True)
+    f = open(ROOT / "auto" / "log" / time.strftime("%Y%m%d-%H%M.txt"), "w", encoding="utf-8")
+    env = {**os.environ, "PYTHONIOENCODING": "utf-8"}
+    AUTO_PROC["p"] = subprocess.Popen([sys.executable, str(ROOT / "src" / "auto_run.py")], cwd=str(ROOT),
+                                      stdout=f, stderr=subprocess.STDOUT, env=env)
+    return True
+
+
 JOBS: dict[str, dict] = {}
 LOCK = threading.Lock()
 
@@ -320,6 +359,11 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(body)
             return
+        if path == "/api/auto":
+            try:
+                return self.send_json(auto_status())
+            except Exception as e:  # noqa: BLE001
+                return self.send_json({"message": str(e)}, 500)
         if path == "/api/accounts":
             try:
                 return self.send_json(account_status())
@@ -347,6 +391,12 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json(start_connect(kind, data))
             except Exception as e:  # noqa: BLE001
                 return self.send_json({"message": str(e)}, 500)
+        if path == "/api/auto":
+            auto_set(bool(self.read_json().get("on")))
+            return self.send_json(auto_status())
+        if path == "/api/auto/run":
+            started = auto_run_now()
+            return self.send_json({"ok": started, "message": "" if started else "Đang chạy rồi"})
         if path == "/api/publish":
             data = self.read_json()
             job = JOBS.get(data.get("job", ""))
