@@ -1,4 +1,7 @@
-"""Chạy tự động: tìm bài Threads hot -> tạo video -> đăng TikTok / YouTube.
+"""Chạy tự động: tìm bài Threads hot -> tạo video -> (duyệt qua Telegram) -> đăng TikTok / YouTube.
+
+Mỗi lần chạy còn: đọc view các video đã đăng hơn 24 giờ, làm Phần 2/3 cho video vượt ngưỡng viral,
+giảm ưu tiên / loại chủ đề ít view, bỏ qua bài có từ nhạy cảm, đăng chéo video viral.
 
     python src/auto_run.py                   # theo auto/cau-hinh.txt
     python src/auto_run.py --dry-run         # chỉ tạo video, không đăng
@@ -11,6 +14,7 @@ import json
 import os
 import re
 import sys
+import time
 import traceback
 from pathlib import Path
 
@@ -131,6 +135,135 @@ def summary(lines: list[str]):
             f.write(text)
 
 
+def script_preview(data: dict, meta: dict, extra: list[str] | None = None) -> str:
+    m = data["main"]
+    out = [f"@{m['handle']}: {m['text'][:350]}"]
+    for r in (data.get("replies") or [])[:8]:
+        out.append(f"  • @{r['handle']}: {r['text'][:110]}")
+    out += extra or []
+    out.append(f"\nChú thích: {meta['caption']}")
+    return "\n".join(out)
+
+
+def make_part(parent: dict, db: list[dict], cfg: dict, lines: list[str]):
+    """Chuẩn bị Phần tiếp theo cho video viral. Trả về (data, script, phần) hoặc None."""
+    import ai_viet
+    import nhay_cam
+    import theo_doi
+    import threads_fetch
+    from make_video import Post
+
+    part = parent.get("part", 1) + 1
+    lines.append(f"\n### 🔥 Phần {part} cho video viral ({theo_doi.best_views(parent):,} view) {parent.get('url', '')}")
+    try:
+        data = threads_fetch.fetch(parent["url"])
+    except Exception as e:  # noqa: BLE001
+        lines.append(f"- ❌ Không lấy lại được bài gốc: {e}")
+        return None
+    if not data.get("main"):
+        lines.append("- ❌ Không đọc được bài gốc.")
+        return None
+    bad, data = nhay_cam.check_post(data)
+    if bad:
+        parent["no_more"] = True
+        lines.append(f"- ⏭ Bài gốc giờ có từ nhạy cảm ({', '.join(bad)}), không làm phần tiếp.")
+        return None
+    used = set()
+    for r in db:
+        if r.get("code") == parent.get("code"):
+            used |= set(r.get("used") or [])
+    fresh = [r for r in data.get("replies") or [] if theo_doi.reply_key(r["handle"], r["text"]) not in used]
+    fresh.sort(key=lambda r: theo_doi.num(r.get("likes")), reverse=True)
+    top = max(3, as_int(cfg.get("top"), 8))
+    mode = ""
+    if len(fresh) >= 3:
+        data = {**data, "replies": fresh[:top]}
+        sc = build_script(data, cfg)
+        mode = f"{len(data['replies'])} bình luận mới của bài gốc"
+    elif yes(cfg.get("ai_viet_tiep", "yes")) and ai_viet.ready():
+        try:
+            paras = ai_viet.write_next(data["main"], data.get("replies") or [], part, model=cfg.get("ai_model", ""))
+        except Exception as e:  # noqa: BLE001
+            lines.append(f"- ❌ AI viết tiếp lỗi: {e}")
+            theo_doi.log("error", id=parent["id"], where="ai", msg=str(e)[:300])
+            return None
+        paras = [p for p in paras if not nhay_cam.hits(p)]
+        if len(paras) < 2:
+            lines.append("- ⏭ AI không viết được nội dung phù hợp.")
+            return None
+        data = {**data, "replies": []}
+        sc = build_script(data, cfg)
+        sc.top, sc.order = "0", "original"
+        who = (cfg.get("ten_kenh") or "kenh.cua.toi").lstrip("@")
+        for ptxt in paras:
+            sc.posts.append(Post(handle=who, text=ptxt))
+        mode = f"AI viết tiếp {len(paras)} đoạn (lời của kênh @{who})"
+    else:
+        parent["no_more"] = True
+        lines.append("- ⏭ Hết bình luận mới, và chưa bật AI viết tiếp (cần khóa Claude: ket-noi.bat claude).")
+        return None
+    sc.posts[0].speak = f"Phần {part}. " + sc.posts[0].text
+    lines.append(f"- Nội dung: {mode}")
+    data["mode"] = mode
+    return data, sc, part
+
+
+def handle_answers(answers: dict[str, str], db: list[dict], cfg: dict, lines: list[str], tg: bool) -> bool:
+    """Đăng các video bạn đã bấm ✅ trên Telegram; bỏ các video bấm ❌. Trả về True nếu có lỗi."""
+    import telegram
+    import theo_doi
+    from dang import post_to
+
+    failed = False
+    pend = telegram.load_pending()
+    for key, act in answers.items():
+        it = pend.pop(key, None)
+        if not it:
+            continue
+        rec = theo_doi.find(db, it["rec"])
+        if act == "ok" and rec:
+            lines.append(f"\n### ✅ Đã duyệt: {it['meta']['caption'][:60]}")
+            out_lines: list[str] = []
+            failed |= post_to(it["targets"], Path(it["video"]), it["meta"], cfg, rec, out_lines)
+            lines.extend(out_lines)
+            if tg and out_lines:
+                try:
+                    telegram.send("\n".join(out_lines))
+                except Exception:
+                    pass
+            theo_doi.log("approved", id=it["rec"])
+        else:
+            theo_doi.log("rejected", id=it["rec"])
+            lines.append(f"\n### ❌ Đã bỏ (không đăng): {it['meta']['caption'][:60]}")
+    telegram.save_pending(pend)
+    theo_doi.save(db)
+    return failed
+
+
+def listen(minutes: int) -> int:
+    """Nghe nút duyệt / lệnh Telegram trong N phút, đăng ngay video được duyệt."""
+    import bao_cao
+    import telegram
+    import theo_doi
+
+    load_keys()
+    cfg = load_config()
+    if not telegram.ready():
+        print("Chưa kết nối Telegram: chạy ket-noi.bat, chọn Telegram.")
+        return 1
+    db = theo_doi.load()
+    end = time.time() + minutes * 60
+    print(f"Đang nghe Telegram trong {minutes} phút (Ctrl+C để dừng)...")
+    failed = False
+    while time.time() < end:
+        lines: list[str] = []
+        ans = telegram.poll(int(end - time.time()), on_command=lambda c: bao_cao.command(c, cfg))
+        failed |= handle_answers(ans, db, cfg, lines, True)
+        if lines:
+            print("\n".join(lines))
+    return 1 if failed else 0
+
+
 def main() -> int:
     try:
         sys.stdout.reconfigure(encoding="utf-8", line_buffering=True)
@@ -149,17 +282,53 @@ def main() -> int:
     if a.scheduled and not yes(cfg.get("bat", "yes")):
         summary(["## ⏸ Đang tắt chạy tự động (bat: no trong auto/cau-hinh.txt)"])
         return 0
+
+    import bao_cao
+    import dang_cheo
+    import nhay_cam
+    import publish
+    import telegram
+    import theo_doi
+    import threads_fetch
+    from dang import post_to
+    from make_video import build_video
+
     accounts = as_list(a.accounts if a.accounts is not None else cfg.get("tai_khoan", ""))
     topics = as_list(a.topics if a.topics is not None else cfg.get("chu_de", ""))
     per_run = max(1, as_int(cfg.get("so_video_moi_lan"), 1))
     min_c = as_int(cfg.get("binh_luan_toi_thieu"), 5)
+    platforms = [] if a.dry_run else [t for t in (x.strip() for x in cfg.get("dang_len", "").split(",")) if t]
+    tg = telegram.ready() and yes(cfg.get("telegram", "yes"))
+    approve = tg and yes(cfg.get("duyet_qua_telegram", "no")) and bool(platforms)
     done = load_done()
+    db = theo_doi.load()
     lines = ["## 🤖 Chạy tự động"]
+    failed = False
 
-    # 1) tìm bài
+    def publish_pending(answers: dict[str, str]):
+        nonlocal failed
+        failed |= handle_answers(answers, db, cfg, lines, tg)
+
+    # 0) nút duyệt đã bấm từ lần trước, lệnh Telegram, view sau 24h, đăng chéo
+    if tg:
+        try:
+            publish_pending(telegram.poll(0, on_command=lambda c: bao_cao.command(c, cfg)))
+        except Exception as e:  # noqa: BLE001
+            lines.append(f"⚠️ Telegram: {e}")
+    if not a.url:
+        notes = theo_doi.update_views(db, min_age_h=as_int(cfg.get("xem_view_sau_gio"), 24))
+        lines += notes
+        if not a.dry_run:
+            failed |= dang_cheo.run(db, cfg, lines)
+
+    # 1) việc cần làm: phần tiếp cho video viral trước, rồi bài hot mới
+    jobs: list[dict] = []
+    if not a.url and yes(cfg.get("lam_phan_tiep", "yes")):
+        for parent in theo_doi.need_next_part(db, cfg)[:per_run]:
+            jobs.append({"kind": "part", "parent": parent})
     if a.url:
         cands = [{"url": a.url, "code": code_of(a.url), "text": "", "likes_n": 0, "replies_n": 0}]
-    else:
+    elif len(jobs) < per_run:
         auto_hot = yes(cfg.get("tu_loc_hot", "yes"))
         if not accounts and not topics and not auto_hot:
             summary(lines + ["⚠️ Chưa có nguồn bài: bật `tu_loc_hot: yes` hoặc điền `tai_khoan:` / `chu_de:` trong `auto/cau-hinh.txt`."])
@@ -169,87 +338,138 @@ def main() -> int:
         min_l = as_int(cfg.get("tim_toi_thieu"), 0)
         cands = find_hot(accounts, topics, 0, 0, float(as_int(cfg.get("bai_moi_trong_gio"), 72)), skip=done,
                          auto_hot=auto_hot, vi_only=yes(cfg.get("chi_tieng_viet", "yes")))
+        cands = [c for c in cands if not nhay_cam.hits(c.get("text", ""))]  # lọc sớm theo đoạn bài đã thấy
         strict = [c for c in cands if c["likes_n"] >= min_l and c.get("replies_n", 0) >= min_c]
         if not strict:  # không bài nào đạt chuẩn: nới một nửa để vẫn có video
             strict = [c for c in cands if c["likes_n"] >= min_l // 2 and c.get("replies_n", 0) >= max(3, min_c // 2)]
             if strict:
                 lines.append("(Không bài nào đạt đủ chuẩn, đã hạ một nửa điều kiện tim/bình luận.)")
-        cands = strict
+        cands, dropped = theo_doi.apply_topic_rules(strict, db, cfg)
+        if dropped:
+            lines.append(f"(Bỏ các chủ đề ít view: {', '.join(dropped)})")
         lines.append(f"Tìm thấy **{len(cands)}** bài đạt điều kiện (chưa làm).")
         for c in cands[:5]:
             tp = f" 🔥{c['topic']}" if c.get("topic") else ""
             lines.append(f"- ♥{c['likes_n']} 💬{c.get('replies_n', 0)}{tp} [{c['text'][:60]}]({c['url']})")
-        if not cands:
-            summary(lines + ["", "Không có bài mới đủ hot. Có thể hạ `tim_toi_thieu` hoặc thêm tài khoản."])
-            return 0
+    else:
+        cands = []
+    jobs += [{"kind": "new", "cand": c} for c in cands]
+    if not jobs:
+        summary(lines + ["", "Không có bài mới đủ hot. Có thể hạ `tim_toi_thieu` hoặc thêm tài khoản."])
+        return 0
 
-    # 2) tạo video + đăng
-    import publish
-    import threads_fetch
-    from make_video import build_video
-
-    platforms = [] if a.dry_run else as_list(cfg.get("dang_len", ""))
-    made, failed = 0, False
+    # 2) tạo video + duyệt / đăng
+    made = 0
     OUT.mkdir(exist_ok=True)
     results = []
-    for c in cands:
+    asked = []
+    for job in jobs:
         if made >= per_run:
             break
-        code = c["code"]
-        lines.append(f"\n### Bài {c['url']}")
+        if job["kind"] == "part":
+            parent = job["parent"]
+            got = make_part(parent, db, cfg, lines)
+            theo_doi.save(db)
+            if not got:
+                continue
+            data, sc, part = got
+            code, url, topic = parent["code"], parent["url"], parent.get("topic", "")
+            rid = f"{code}-p{part}"
+        else:
+            c = job["cand"]
+            code, url, topic, part = c["code"], c["url"], c.get("topic", ""), 1
+            rid = code
+            lines.append(f"\n### Bài {url}")
+            try:
+                data = threads_fetch.fetch(url)
+            except Exception as e:  # noqa: BLE001
+                lines.append(f"- ❌ Không lấy được bài: {e}")
+                continue
+            if not data.get("main"):
+                lines.append("- ❌ Không đọc được nội dung bài, bỏ qua.")
+                continue
+            bad, data = nhay_cam.check_post(data)
+            if bad:
+                lines.append(f"- ⏭ Bài có từ nhạy cảm ({', '.join(bad)}), bỏ qua không làm.")
+                theo_doi.log("skip_sensitive", url=url, words=bad)
+                mark_done(code, "bo-qua-nhay-cam")
+                continue
+            if data.get("dropped_replies"):
+                lines.append(f"- Bỏ {data['dropped_replies']} bình luận có từ nhạy cảm.")
+            if not a.url and len(data.get("replies") or []) < min(min_c, 3):
+                lines.append(f"- ⏭ Chỉ lấy được {len(data.get('replies') or [])} bình luận, bỏ qua.")
+                continue
+            sc = build_script(data, cfg)
+        out = OUT / f"{rid}.mp4"
         try:
-            data = threads_fetch.fetch(c["url"])
-        except Exception as e:  # noqa: BLE001
-            lines.append(f"- ❌ Không lấy được bài: {e}")
-            continue
-        if not data.get("main"):
-            lines.append("- ❌ Không đọc được nội dung bài, bỏ qua.")
-            continue
-        if not a.url and len(data.get("replies") or []) < min(min_c, 3):
-            lines.append(f"- ⏭ Chỉ lấy được {len(data.get('replies') or [])} bình luận, bỏ qua.")
-            continue
-        out = OUT / f"{code}.mp4"
-        try:
-            build_video(build_script(data, cfg), out)
+            build_video(sc, out)
         except BaseException as e:  # noqa: BLE001  (make_video dùng SystemExit khi lỗi)
             traceback.print_exc()
             lines.append(f"- ❌ Tạo video lỗi: {e}")
+            theo_doi.log("error", id=rid, where="render", msg=str(e)[:300])
             failed = True
             continue
         made += 1
         meta = make_meta(data, cfg)
-        lines.append(f"- ✅ Đã tạo video `{out.name}` ({len(data.get('replies') or [])} bình luận lấy được)")
+        if part > 1:
+            meta["caption"] = f"[Phần {part}] {meta['caption']}"
+            meta["yt_title"] = f"Phần {part}: {meta['yt_title']}"
+        rec = theo_doi.find(db, rid) or theo_doi.add(db, id=rid, code=code, url=url, topic=topic, part=part,
+                                                     parent=job["parent"]["id"] if part > 1 else "")
+        rec.update(video=str(out), caption=meta["caption"], yt_title=meta["yt_title"], tags=meta["tags"],
+                   author=data["main"]["handle"],
+                   used=[theo_doi.reply_key(r["handle"], r["text"]) for r in data.get("replies") or []])
+        theo_doi.log("made", id=rid, part=part, topic=topic)
+        lines.append(f"- ✅ Đã tạo video `{out.name}` ({len(data.get('replies') or [])} bình luận)")
         lines.append(f"- Chú thích: {meta['caption']}")
         notes = []
-        for name in platforms:
+        if approve:
+            extra = [f"(Phần {part}: {data.get('mode', '')})"] if part > 1 else []
             try:
-                mod = publish.get(name)
-            except KeyError:
-                lines.append(f"- ⚠️ Không biết nền tảng `{name}`")
-                continue
-            miss = publish.missing_secrets(mod)
-            if miss:
-                lines.append(f"- ⏭ {mod.NAME}: chưa cài khóa ({', '.join(miss)}), không đăng.")
-                notes.append(f"{name}:chua-cai-khoa")
-                continue
-            try:
-                r = mod.publish(out, meta, cfg)
-                link = f" {r['url']}" if r.get("url") else ""
-                lines.append(f"- 📤 {mod.NAME}: {r['note']}{link}")
-                notes.append(f"{name}:ok{link}")
+                key = telegram.ask_approval({"rec": rid, "video": str(out), "meta": meta, "targets": platforms},
+                                            script_preview(data, meta, extra))
+                asked.append(key)
+                lines.append("- ⏳ Đã gửi Telegram, chờ bạn bấm duyệt.")
+                notes.append("cho-duyet")
             except Exception as e:  # noqa: BLE001
-                traceback.print_exc()
-                lines.append(f"- ❌ {mod.NAME}: {e}")
-                notes.append(f"{name}:loi")
+                lines.append(f"- ❌ Không gửi được Telegram để duyệt ({e}), không đăng.")
                 failed = True
+        elif platforms:
+            failed |= post_to(platforms, out, meta, cfg, rec, lines)
+            notes += [k for k in rec.get("posts", {})]
         if a.dry_run:
             notes.append("thu-khong-dang")
-        mark_done(code, " ".join(notes) or "chi-tao-video")
-        results.append({"code": code, "url": c["url"], "video": str(out), "notes": notes})
+        if part == 1:
+            mark_done(code, " ".join(notes) or "chi-tao-video")
+        theo_doi.save(db)
+        results.append({"id": rid, "url": url, "video": str(out), "notes": notes})
     if made == 0:
         lines.append("\nKhông tạo được video nào lần này.")
+
+    # 3) chờ bạn bấm duyệt (tối đa cho_duyet_phut); chưa bấm thì lần chạy sau xử lý tiếp
+    if asked:
+        wait = as_int(cfg.get("cho_duyet_phut"), 20) * 60
+        print(f"[i] Đang chờ duyệt trên Telegram (tối đa {wait // 60} phút)...")
+        end = time.time() + wait
+        while asked and time.time() < end:
+            try:
+                ans = telegram.poll(int(end - time.time()), on_command=lambda c: bao_cao.command(c, cfg))
+            except Exception as e:  # noqa: BLE001
+                lines.append(f"⚠️ Telegram: {e}")
+                break
+            publish_pending(ans)
+            asked = [k for k in asked if k not in ans]
+        if asked:
+            lines.append(f"\n⏳ Còn {len(asked)} video chưa duyệt: bấm nút trên Telegram, lần chạy sau tool sẽ đăng.")
+
     (OUT / "ket-qua.json").write_text(json.dumps(results, ensure_ascii=False, indent=1), encoding="utf-8")
     summary(lines)
+    if failed and tg and yes(cfg.get("bao_loi_ngay", "yes")):
+        try:
+            errs = [l for l in lines if "❌" in l or "⚠️" in l]
+            telegram.send("⚠️ Lần chạy tự động có lỗi:\n" + "\n".join(errs[-10:]))
+        except Exception:
+            pass
     return 1 if failed else 0
 
 

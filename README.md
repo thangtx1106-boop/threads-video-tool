@@ -56,7 +56,7 @@ Nội dung bình luận thứ nhất.
 - Chỉ dùng video/nhạc bạn có quyền sử dụng.
 
 ## Tự động lấy bài hot và đăng TikTok / YouTube
-Bấm đúp **tu-dong.bat**: tool tự tìm bài Threads đang hot (tự lọc theo từ khóa đang hot ở Việt Nam), tạo video và đăng.
+Bấm đúp **tu-dong.bat**: tool tự tìm bài Threads đang hot (tự lọc theo từ khóa đang hot ở Việt Nam), tạo video và đăng. Có thêm: đọc view sau 24 giờ để làm Phần 2/3 và loại chủ đề ít view, bỏ qua bài nhạy cảm, đăng chéo TikTok ↔ YouTube, nhiều kênh, bot Telegram báo cáo cuối ngày và duyệt 1 chạm.
 Kết nối tài khoản bằng **ket-noi.bat**, đặt giờ chạy bằng **cai-lich.bat**. Chi tiết từng bước: [HUONG-DAN-TU-DONG.md](HUONG-DAN-TU-DONG.md).
 
 ## Chạy trên máy tính (localhost)

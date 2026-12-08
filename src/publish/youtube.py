@@ -4,29 +4,50 @@ Lưu ý: dự án Google Cloud chưa qua kiểm duyệt (audit) của YouTube th
 """
 from __future__ import annotations
 
-import os
 from pathlib import Path
 
-from publish import http
+import urllib.parse
+
+from publish import env, http
 
 NAME = "YouTube"
 SECRETS = ["YOUTUBE_CLIENT_ID", "YOUTUBE_CLIENT_SECRET", "YOUTUBE_REFRESH_TOKEN"]
 
 
-def access_token() -> str:
+def access_token(acc: str = "") -> str:
     st, _, j = http("POST", "https://oauth2.googleapis.com/token", {
-        "client_id": os.environ["YOUTUBE_CLIENT_ID"].strip(),
-        "client_secret": os.environ["YOUTUBE_CLIENT_SECRET"].strip(),
-        "refresh_token": os.environ["YOUTUBE_REFRESH_TOKEN"].strip(),
+        "client_id": env("YOUTUBE_CLIENT_ID", acc),
+        "client_secret": env("YOUTUBE_CLIENT_SECRET", acc),
+        "refresh_token": env("YOUTUBE_REFRESH_TOKEN", acc),
         "grant_type": "refresh_token",
     }, form=True)
     if st != 200 or not isinstance(j, dict) or not j.get("access_token"):
-        raise RuntimeError(f"Google từ chối khóa (có thể khóa đã hết hạn, chạy lại tools/ket_noi.py youtube): {j}")
+        raise RuntimeError(f"Google từ chối khóa (có thể khóa đã hết hạn, chạy lại ket-noi.bat youtube {acc}): {j}")
     return j["access_token"]
 
 
-def publish(video: Path, meta: dict, cfg: dict) -> dict:
-    tok = access_token()
+def views(ids: list[str], acc: str = "") -> dict[str, int]:
+    """Lượt xem các video (YouTube Data API videos.list, cần quyền youtube.readonly)."""
+    out: dict[str, int] = {}
+    ids = [i for i in ids if i]
+    if not ids:
+        return out
+    tok = access_token(acc)
+    for i in range(0, len(ids), 50):
+        q = urllib.parse.urlencode({"part": "statistics", "id": ",".join(ids[i:i + 50])})
+        st, _, j = http("GET", f"https://www.googleapis.com/youtube/v3/videos?{q}",
+                        headers={"Authorization": f"Bearer {tok}"})
+        if st == 403:
+            raise RuntimeError("YouTube chưa cho quyền xem lượt xem: chạy lại ket-noi.bat youtube để cấp thêm quyền.")
+        if st != 200 or not isinstance(j, dict):
+            raise RuntimeError(f"YouTube: không đọc được lượt xem ({st}): {j}")
+        for it in j.get("items") or []:
+            out[it["id"]] = int((it.get("statistics") or {}).get("viewCount") or 0)
+    return out
+
+
+def publish(video: Path, meta: dict, cfg: dict, acc: str = "") -> dict:
+    tok = access_token(acc)
     privacy = (cfg.get("youtube_che_do") or "public").strip().lower()
     if privacy not in ("public", "unlisted", "private"):
         privacy = "public"

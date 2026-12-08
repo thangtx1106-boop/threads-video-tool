@@ -1,0 +1,60 @@
+# ===== TỪ KHÓA NHẠY CẢM =====
+# Bài Threads có bất kỳ từ nào dưới đây trong bài chính sẽ bị BỎ QUA (không làm video, không đăng).
+# Bình luận có từ nhạy cảm thì chỉ bỏ bình luận đó.
+# Mỗi dòng một từ hoặc cụm từ. Thêm/bớt tùy ý. Dòng bắt đầu bằng # là ghi chú.
+
+# Tự hại, bạo lực
+tự tử
+tự sát
+tự vẫn
+cắt tay
+giết người
+chém người
+đâm chết
+thảm sát
+khủng bố
+đánh bom
+xác chết
+tai nạn chết
+
+# Tình dục, người lớn
+sex
+khiêu dâm
+phim sex
+clip nóng
+lộ clip
+gạ tình
+mại dâm
+gái gọi
+ấu dâm
+hiếp dâm
+cưỡng hiếp
+
+# Ma túy, cờ bạc, lừa đảo
+ma túy
+cần sa
+thuốc lắc
+ketamine
+cá độ
+lô đề
+nhà cái
+tài xỉu
+casino
+vay nóng
+tín dụng đen
+đa cấp
+kiếm tiền online
+nhận việc online
+
+# Chính trị, tôn giáo, phân biệt
+biểu tình
+phản động
+chính trị
+đảng
+tôn giáo
+kỳ thị
+phân biệt chủng tộc
+
+# Y tế dễ bị gắn nhãn sai lệch
+chữa ung thư
+thần dược

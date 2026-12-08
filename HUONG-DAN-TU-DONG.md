@@ -3,7 +3,13 @@
 Tool tự làm 3 việc theo giờ bạn đặt:
 1. **Tìm bài Threads đang hot**: xem bảng tin Threads và các từ khóa đang hot ở Việt Nam (Google Trends), chọn bài tiếng Việt nhiều tim, nhiều bình luận nhất. Bài đã làm rồi thì không làm lại.
 2. **Tạo video** như bình thường (bài chính + bình luận nhiều tim nhất). Video lưu trong thư mục `out`.
-3. **Đăng lên TikTok và YouTube Shorts.**
+3. **Đăng lên TikTok và YouTube Shorts** (một hoặc nhiều kênh), có thể **duyệt 1 chạm qua Telegram** trước khi đăng.
+
+Thêm nữa, mỗi lần chạy tool còn:
+- **Đọc lượt xem** video đã đăng hơn 24 giờ (qua API chính thức của YouTube/TikTok). Video vượt ngưỡng viral thì tự làm **Phần 2, Phần 3** (lấy bình luận mới của bài gốc; hết bình luận thì AI Claude viết tiếp lời dẫn của kênh, nếu bạn bật). Chủ đề nào làm vài video mà ít view thì **tự loại**, chủ đề nhiều view được ưu tiên.
+- **Bỏ qua bài nhạy cảm**: bài có từ trong `auto\tu-nhay-cam.txt` không được làm video, không đăng.
+- **Đăng chéo** video viral của bạn giữa TikTok và YouTube Shorts.
+- **Báo cáo cuối ngày** (view, lỗi, chủ đề tốt/xấu) gửi về Telegram trên điện thoại.
 
 Mọi khóa đăng nhập chỉ lưu trên máy bạn, trong file `auto\khoa.env`. Đừng gửi file này cho ai, đừng dán khóa vào chat.
 
@@ -47,6 +53,31 @@ Cách đăng TikTok (dòng `tiktok_cach_dang` trong cấu hình):
 Bấm đúp **cai-lich.bat**, gõ các giờ muốn chạy, ví dụ `08:00 12:00 19:30`, Enter.
 Từ đó máy tự chạy vào các giờ đó (máy cần bật và đã đăng nhập Windows; nếu bỏ lỡ thì chạy bù khi bật máy).
 Muốn tắt: chạy lại **cai-lich.bat** và gõ `tat`, hoặc sửa `bat: no` trong `auto\cau-hinh.txt`.
+
+## Bước 5. Bot Telegram: báo cáo + duyệt 1 chạm (5 phút)
+1. Trên điện thoại mở Telegram, tìm **@BotFather**, gửi `/newbot`, đặt tên bot. BotFather trả về một **token**.
+2. Trên máy tính bấm đúp **ket-noi.bat**, chọn **4**, dán token (gõ không hiện chữ là bình thường). Token chỉ lưu trong `auto\khoa.env`, đừng gửi cho ai hay dán vào chat.
+3. Mở bot vừa tạo trên điện thoại, bấm **Start**. Cửa sổ đen báo **✅ Đã kết nối Telegram**.
+
+Từ đó:
+- Mỗi video làm xong được gửi về Telegram kèm kịch bản và 2 nút **✅ Đăng / ❌ Bỏ**. Tool chờ bạn bấm tối đa `cho_duyet_phut` phút; bấm muộn hơn thì lần chạy sau sẽ đăng. Muốn đăng luôn không cần duyệt: sửa `duyet_qua_telegram: no`.
+- Muốn bấm lúc nào cũng đăng ngay: để cửa sổ **nghe-telegram.bat** mở.
+- Báo cáo cuối ngày: chạy lại **cai-lich.bat**, nhập giờ chạy rồi giờ báo cáo (mặc định 21:30). Gửi tay: bấm đúp **bao-cao.bat**.
+- Lệnh gửi cho bot: `/baocao` (báo cáo ngay), `/tamdung` (dừng chạy theo lịch), `/tieptuc`, `/trangthai`. Tool chỉ nghe lệnh từ đúng tài khoản Telegram của bạn, và đọc lệnh khi đang chạy hoặc khi nghe-telegram.bat mở.
+
+## Bước 6. Vòng lặp view: Phần 2/3, loại chủ đề ít view
+- Cần quyền **đọc lượt xem**: chạy lại **ket-noi.bat** cho YouTube (chọn 1) và TikTok (chọn 2) một lần để cấp thêm quyền. TikTok: trong app trên developers.tiktok.com bật thêm scope `video.list` trước khi kết nối lại.
+- Các ngưỡng trong `auto\cau-hinh.txt`: `nguong_viral` (mặc định 10.000 view thì làm phần tiếp), `so_phan_toi_da` (3), `nguong_it_view` + `chu_de_xet_sau` (chủ đề có từ 2 video mà trung bình dưới 500 view thì loại).
+- **AI viết tiếp (tùy chọn)**: khi bài gốc hết bình luận mới, Claude viết lời dẫn Phần 2/3 do **chính kênh bạn** nói (không giả làm người dùng khác). Cần khóa Claude API: tạo ở https://platform.claude.com/ (tính phí theo lượng dùng, mỗi phần chỉ vài trăm chữ), rồi **ket-noi.bat** chọn **5**. Lần đầu chạy lại **start.bat** để cài thư viện. Không có khóa thì tool chỉ dùng bình luận thật.
+
+## Bước 7. Nhiều kênh và đăng chéo
+- **Thêm kênh**: **ket-noi.bat** chọn **6** (YouTube) hoặc **7** (TikTok), đặt tên ngắn như `kenh2`. Kênh phụ dùng chung Client ID/app với kênh chính, chỉ cần đăng nhập đúng tài khoản khi trình duyệt mở. Rồi thêm `youtube:kenh2` vào dòng `dang_len` (hoặc `dang_cheo_len`).
+- **Đăng chéo**: sửa `dang_cheo: yes`, ghi nơi nhận vào `dang_cheo_len`. Video tool làm đạt `nguong_dang_cheo` view ở một nơi sẽ được đăng thêm sang nơi kia.
+- **Video cũ từng viral** (không do tool làm): API của TikTok/YouTube không cho tải video đã đăng về, nên hãy thả **file gốc** (.mp4) vào thư mục `dang-cheo` trong thư mục tool, kèm file `.txt` cùng tên làm chú thích nếu muốn. Lần chạy sau tool đăng lên `dang_cheo_len` rồi chuyển file sang `dang-cheo\da-dang`. Báo cáo cuối ngày gợi ý video TikTok cũ nào đang nhiều view.
+- Chỉ đăng chéo video **của chính bạn**. Mỗi nền tảng tự đánh giá nội dung trùng lặp; tool không chỉnh sửa video để né việc đó.
+
+## Lọc nội dung nhạy cảm
+Mở `auto\tu-nhay-cam.txt` (tạo ra sau lần chạy đầu) bằng Notepad, mỗi dòng một từ. Bài chính có từ trong danh sách bị **bỏ qua hoàn toàn**; bình luận có từ đó thì chỉ bỏ bình luận đó. Tool không đổi chữ hay che chữ để lách kiểm duyệt: bài không phù hợp thì đơn giản là không đăng.
 
 ## Tìm theo chủ đề (tùy chọn)
 Threads thường bắt đăng nhập mới cho tìm kiếm. Nếu muốn tìm theo chủ đề riêng (dòng `chu_de:`) hoặc muốn tìm theo từ khóa hot kỹ hơn: bấm đúp **ket-noi.bat**, chọn **3**, đăng nhập Threads trong cửa sổ hiện ra rồi đóng cửa sổ. Nên dùng một tài khoản Threads phụ.

@@ -1,5 +1,5 @@
 # ===== CẤU HÌNH CHẠY TỰ ĐỘNG =====
-# Sửa file này ngay trên GitHub (bấm biểu tượng cây bút), xong bấm "Commit changes".
+# Mở bằng Notepad để sửa, lưu lại là xong.
 # Dòng bắt đầu bằng # là ghi chú. Mỗi dòng dạng   tên: giá trị
 
 # Bật/tắt chạy tự động theo lịch (yes / no)
@@ -12,7 +12,7 @@ tu_loc_hot: yes
 # Chỉ lấy bài tiếng Việt (yes / no)
 chi_tieng_viet: yes
 
-# (Tùy chọn) Lấy thêm bài từ các tài khoản Threads này (không có @, cách nhau bằng dấu phẩy) Threads này (không có @, cách nhau bằng dấu phẩy)
+# (Tùy chọn) Lấy thêm bài từ các tài khoản Threads này (không có @, cách nhau bằng dấu phẩy)
 tai_khoan:
 # ví dụ:  tai_khoan: ten.tai.khoan.1, ten.tai.khoan.2
 
@@ -29,6 +29,7 @@ bai_moi_trong_gio: 72       # chỉ lấy bài đăng trong vòng bấy nhiêu g
 so_video_moi_lan: 1
 
 # Đăng lên đâu: tiktok, youtube (cách nhau bằng dấu phẩy). Để trống = chỉ tạo video, không đăng.
+# Nhiều kênh: kết nối thêm kênh bằng ket-noi.bat (mục 6/7) rồi ghi thêm, vd:  tiktok, youtube, youtube:kenh2
 dang_len: tiktok, youtube
 
 # TikTok: "nhap" = gửi vào hộp thư TikTok, bạn mở app bấm Đăng (dùng được ngay)
@@ -48,3 +49,38 @@ theme: dark
 top: 8                       # số bình luận nhiều tim nhất đưa vào video
 background:
 music:
+
+# ===== VÒNG LẶP VIEW (tự làm Phần 2/3, tự loại chủ đề ít view) =====
+# Sau bấy nhiêu giờ thì bắt đầu đọc view video đã đăng (qua API chính thức của YouTube / TikTok)
+xem_view_sau_gio: 24
+# Tự làm phần tiếp cho video viral (yes / no)
+lam_phan_tiep: yes
+nguong_viral: 10000           # video đạt bấy nhiêu view thì làm phần tiếp
+so_phan_toi_da: 3             # tối đa đến Phần mấy
+# Phần tiếp lấy các bình luận MỚI của bài gốc. Nếu hết bình luận mới, cho AI (Claude) viết tiếp lời dẫn của kênh?
+# Cần khóa Claude API: ket-noi.bat, chọn 5. Tính phí theo lượng dùng.
+ai_viet_tiep: yes
+ai_model: claude-sonnet-5-5
+ten_kenh: kenh.cua.toi        # tên hiện trên thẻ lời dẫn do AI viết
+# Chủ đề đã có ít nhất "chu_de_xet_sau" video mà trung bình dưới "nguong_it_view" view thì bị loại.
+# Chủ đề nhiều view được ưu tiên hơn khi chọn bài.
+chu_de_xet_sau: 2
+nguong_it_view: 500
+
+# ===== LỌC NỘI DUNG NHẠY CẢM =====
+# Bài có từ trong auto\tu-nhay-cam.txt sẽ bị bỏ qua (không làm video, không đăng). Mở file đó để thêm/bớt từ.
+
+# ===== ĐĂNG CHÉO VIDEO CỦA BẠN =====
+# yes = video đạt "nguong_dang_cheo" view ở một nơi thì đăng thêm lên các nơi trong "dang_cheo_len" chưa có.
+# Video cũ (không do tool làm): thả file gốc .mp4 vào thư mục dang-cheo (kèm file .txt cùng tên làm chú thích).
+dang_cheo: no
+dang_cheo_len: youtube, tiktok
+nguong_dang_cheo: 5000
+dang_cheo_moi_lan: 2
+
+# ===== TELEGRAM (kết nối: ket-noi.bat, chọn 4) =====
+telegram: yes
+# yes = gửi video + kịch bản về Telegram, bạn bấm ✅ Đăng / ❌ Bỏ rồi tool mới đăng
+duyet_qua_telegram: yes
+cho_duyet_phut: 20            # chờ bạn bấm bao lâu; quá giờ thì lần chạy sau đăng khi bạn đã bấm
+bao_loi_ngay: yes             # có lỗi thì nhắn ngay, không đợi báo cáo cuối ngày
