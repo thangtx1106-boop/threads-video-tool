@@ -77,7 +77,7 @@ Từ đó:
 - Chỉ đăng chéo video **của chính bạn**. Mỗi nền tảng tự đánh giá nội dung trùng lặp; tool không chỉnh sửa video để né việc đó.
 
 ## Lọc nội dung nhạy cảm
-Mở `auto\tu-nhay-cam.txt` (tạo ra sau lần chạy đầu) bằng Notepad, mỗi dòng một từ. Bài chính có từ trong danh sách bị **bỏ qua hoàn toàn**; bình luận có từ đó thì chỉ bỏ bình luận đó. Tool không đổi chữ hay che chữ để lách kiểm duyệt: bài không phù hợp thì đơn giản là không đăng.
+Tool có sẵn danh sách mặc định (`auto\tu-nhay-cam-mau.txt`: bạo lực, tình dục, cờ bạc, lừa đảo, chính trị...). Muốn thêm từ, mở `auto\tu-nhay-cam.txt` bằng Notepad, mỗi dòng một từ; muốn bỏ một từ mặc định, ghi dấu trừ phía trước (vd `-tham nhũng`). Bài chính có từ trong danh sách bị **bỏ qua hoàn toàn**; bình luận có từ đó thì chỉ bỏ bình luận đó. Tool không đổi chữ hay che chữ để lách kiểm duyệt: bài không phù hợp thì đơn giản là không đăng.
 
 ## Tìm theo chủ đề (tùy chọn)
 Threads thường bắt đăng nhập mới cho tìm kiếm. Nếu muốn tìm theo chủ đề riêng (dòng `chu_de:`) hoặc muốn tìm theo từ khóa hot kỹ hơn: bấm đúp **ket-noi.bat**, chọn **3**, đăng nhập Threads trong cửa sổ hiện ra rồi đóng cửa sổ. Nên dùng một tài khoản Threads phụ.
