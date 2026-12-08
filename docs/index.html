@@ -193,6 +193,11 @@ dialog::backdrop{background:#0009}
         <div class="sl" id="slPer"><div>Số bài mỗi lần <b id="perV">1</b></div><input type="range" id="autoPer" min="1" max="10" value="1"></div>
         <div class="sl"><div>Số bình luận <b id="topV">8</b></div><input type="range" id="autoTop" min="3" max="20" value="8"></div>
       </div>
+      <div class="cap">Caption và hashtag khi đăng</div>
+      <label>Caption TikTok / mô tả YouTube<textarea id="autoCap" style="min-height:56px"></textarea></label>
+      <label style="margin-top:6px">Tiêu đề YouTube Shorts<input id="autoYt" maxlength="100"></label>
+      <label class="chk"><input type="checkbox" id="autoTag"> Tự thêm hashtag theo chủ đề (vd #chuyenma)</label>
+      <p class="note">{noi_dung} = câu đầu bài Threads, {tac_gia} = tên tác giả, {chu_de} = hashtag chủ đề. Ví dụ: {noi_dung} #threads #xuhuong #fyp</p>
       <div class="line" style="margin-top:10px"><button id="autoRun" class="primary">Chạy ngay</button><small class="note" id="autoInfo"></small></div>
       <div class="cap">Nhật ký hoạt động</div>
       <pre class="log" id="autoLog">Chưa chạy lần nào.</pre>
@@ -365,11 +370,12 @@ function renderAutoSet(st){autoSet=st;const box=$('topicChips');
     box.querySelectorAll('button').forEach(b=>b.onclick=()=>{b.classList.toggle('on');saveAuto()})}
   box.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.t==='hot'?st.hot:st.topics.includes(b.dataset.t)));
   const h=$('autoHours');h.value=[...h.options].some(o=>+o.value===st.hours)?st.hours:72;
+  $('autoCap').value=st.caption||'';$('autoYt').value=st.yt_title||'';$('autoTag').checked=!!st.topic_tag;
   $('autoPer').value=st.per_run;$('perV').textContent=st.per_run;$('autoTop').value=st.top;$('topV').textContent=st.top}
 function saveAuto(){clearTimeout(autoSaveT);autoSaveT=setTimeout(()=>{
   const on=[...$('topicChips').querySelectorAll('button.on')].map(b=>b.dataset.t);
-  fetch('/api/auto/settings',{method:'POST',body:JSON.stringify({hot:on.includes('hot'),topics:on.filter(t=>t!=='hot'),hours:+$('autoHours').value,per_run:+$('autoPer').value,top:+$('autoTop').value})}).then(()=>log('Đã lưu cài đặt tự động'))},400)}
-$('autoHours').onchange=saveAuto;
+  fetch('/api/auto/settings',{method:'POST',body:JSON.stringify({hot:on.includes('hot'),topics:on.filter(t=>t!=='hot'),hours:+$('autoHours').value,per_run:+$('autoPer').value,top:+$('autoTop').value,caption:$('autoCap').value,yt_title:$('autoYt').value,topic_tag:$('autoTag').checked})}).then(()=>log('Đã lưu cài đặt tự động'))},400)}
+$('autoHours').onchange=saveAuto;$('autoCap').oninput=saveAuto;$('autoYt').oninput=saveAuto;$('autoTag').onchange=saveAuto;
 $('autoPer').oninput=()=>{$('perV').textContent=$('autoPer').value;saveAuto()};
 $('autoTop').oninput=()=>{$('topV').textContent=$('autoTop').value;saveAuto()};
 const setMode=m=>{autoMode=m;$('segHot').classList.toggle('on',m==='hot');$('segUrl').classList.toggle('on',m==='url');$('modeHot').hidden=m!=='hot';$('modeUrl').hidden=m!=='url';$('slPer').hidden=m==='url'};

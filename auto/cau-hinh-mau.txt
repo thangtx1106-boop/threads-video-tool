@@ -39,9 +39,11 @@ tiktok_cach_dang: nhap
 # YouTube: public / unlisted / private
 youtube_che_do: public
 
-# Chú thích kèm video. {noi_dung} = đoạn đầu bài Threads, {tac_gia} = tên tác giả
+# Chú thích (caption) kèm video. {noi_dung} = đoạn đầu bài Threads, {tac_gia} = tên tác giả, {chu_de} = hashtag chủ đề
 chu_thich: {noi_dung} #threads #xuhuong #fyp
 tieu_de_youtube: {noi_dung} #shorts
+# Tự thêm hashtag theo chủ đề của bài (vd #chuyenma) vào cuối chú thích (yes / no)
+hashtag_chu_de: yes
 
 # Tùy chọn video (giống kịch bản)
 voice: vi-VN-HoaiMyNeural

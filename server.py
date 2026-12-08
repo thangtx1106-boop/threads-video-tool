@@ -156,7 +156,10 @@ def auto_settings() -> dict:
     return {"hot": yes(cfg.get("tu_loc_hot", "yes")), "topics": chosen,
             "presets": [{"id": k, "name": v[0]} for k, v in TOPIC_PRESETS.items()],
             "hours": as_int(cfg.get("bai_moi_trong_gio"), 72), "per_run": as_int(cfg.get("so_video_moi_lan"), 1),
-            "top": as_int(cfg.get("top"), 8)}
+            "top": as_int(cfg.get("top"), 8),
+            "caption": cfg.get("chu_thich") or "{noi_dung} #threads #xuhuong #fyp",
+            "yt_title": cfg.get("tieu_de_youtube") or "{noi_dung} #shorts",
+            "topic_tag": yes(cfg.get("hashtag_chu_de", "yes"))}
 
 
 def auto_save_settings(d: dict):
@@ -171,6 +174,12 @@ def auto_save_settings(d: dict):
     bao_cao.set_config("bai_moi_trong_gio", str(max(0, int(d.get("hours", 72)))))
     bao_cao.set_config("so_video_moi_lan", str(min(10, max(1, int(d.get("per_run", 1))))))
     bao_cao.set_config("top", str(min(30, max(1, int(d.get("top", 8))))))
+    if "caption" in d:
+        bao_cao.set_config("chu_thich", (d.get("caption") or "").strip()[:2000] or "{noi_dung} #threads")
+    if "yt_title" in d:
+        bao_cao.set_config("tieu_de_youtube", (d.get("yt_title") or "").strip()[:100] or "{noi_dung} #shorts")
+    if "topic_tag" in d:
+        bao_cao.set_config("hashtag_chu_de", "yes" if d.get("topic_tag") else "no")
 
 
 def auto_status() -> dict:

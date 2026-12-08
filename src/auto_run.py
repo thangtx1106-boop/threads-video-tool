@@ -115,14 +115,28 @@ def build_script(data: dict, cfg: dict):
     return sc
 
 
-def make_meta(data: dict, cfg: dict) -> dict:
+def hashtag(text: str) -> str:
+    """'Chuyện ma' -> '#chuyenma'."""
+    import unicodedata
+
+    t = unicodedata.normalize("NFD", (text or "").replace("đ", "d").replace("Đ", "D"))
+    t = "".join(c for c in t if unicodedata.category(c) != "Mn")
+    t = re.sub(r"[^0-9A-Za-z]+", "", t).lower()
+    return "#" + t if t else ""
+
+
+def make_meta(data: dict, cfg: dict, topic: str = "") -> dict:
     m = data["main"]
     first = re.sub(r"\s+", " ", m["text"]).strip()
     short = first if len(first) <= 90 else first[:87].rsplit(" ", 1)[0] + "..."
-    fill = lambda t: t.replace("{noi_dung}", short).replace("{tac_gia}", "@" + m["handle"]).strip()
+    tag = hashtag(topic)
+    fill = lambda t: re.sub(r"\s{2,}", " ", t.replace("{noi_dung}", short).replace("{tac_gia}", "@" + m["handle"])
+                            .replace("{chu_de}", tag)).strip()
     caption = fill(cfg.get("chu_thich") or "{noi_dung} #threads")
     yt = fill(cfg.get("tieu_de_youtube") or "{noi_dung} #shorts")
-    tags = [t.lstrip("#") for t in re.findall(r"#[\w]+", caption + " " + yt)]
+    if tag and yes(cfg.get("hashtag_chu_de", "yes")) and tag.lower() not in caption.lower():
+        caption = f"{caption} {tag}"  # thêm hashtag theo chủ đề của bài (vd #chuyenma)
+    tags = list(dict.fromkeys(t.lstrip("#") for t in re.findall(r"#[\w]+", caption + " " + yt)))
     return {"caption": caption, "yt_title": yt, "tags": tags}
 
 
@@ -421,7 +435,7 @@ def main() -> int:
             failed = True
             continue
         made += 1
-        meta = make_meta(data, cfg)
+        meta = make_meta(data, cfg, topic)
         if part > 1:
             meta["caption"] = f"[Phần {part}] {meta['caption']}"
             meta["yt_title"] = f"Phần {part}: {meta['yt_title']}"
