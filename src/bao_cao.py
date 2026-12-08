@@ -73,15 +73,23 @@ def build(cfg: dict, refresh: bool = True) -> str:
     return "\n".join(out)
 
 
-def _set_bat(value: str):
-    from auto_run import CONFIG
+def set_config(key: str, value: str):
+    """Ghi một dòng 'key: value' vào auto/cau-hinh.txt (thay dòng cũ nếu có)."""
+    from auto_run import CONFIG, load_config
 
+    load_config()  # lần đầu: tạo file từ mẫu
     txt = CONFIG.read_text(encoding="utf-8") if CONFIG.exists() else ""
-    if re.search(r"(?m)^bat:.*$", txt):
-        txt = re.sub(r"(?m)^bat:.*$", f"bat: {value}", txt)
+    value = str(value).replace("\n", " ").strip()
+    rx = re.compile(rf"(?m)^{re.escape(key)}:.*$")
+    if rx.search(txt):
+        txt = rx.sub(lambda m: f"{key}: {value}", txt, count=1)
     else:
-        txt = f"bat: {value}\n" + txt
+        txt = txt.rstrip("\n") + f"\n{key}: {value}\n"
     CONFIG.write_text(txt, encoding="utf-8")
+
+
+def _set_bat(value: str):
+    set_config("bat", value)
 
 
 def is_on(cfg: dict) -> bool:

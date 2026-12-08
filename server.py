@@ -138,6 +138,41 @@ def run_publish(job: dict, targets: list[str], meta: dict):
 AUTO_PROC: dict = {}
 
 
+TOPIC_PRESETS = {
+    "ma": ("Chuyện Ma & Kinh Dị", "chuyện ma, tâm linh, kinh dị"),
+    "hocduong": ("Học Đường & Tình Cảm", "học đường, crush, người yêu cũ"),
+    "drama": ("Drama & Xu Hướng", "drama, hóng biến"),
+    "tamsu": ("Tâm Sự & Trải Nghiệm", "tâm sự, trải nghiệm, kể chuyện"),
+    "congso": ("Công Sở & Sự Nghiệp", "công sở, đồng nghiệp, sếp"),
+    "taichinh": ("Tài Chính & Khởi Nghiệp", "tài chính cá nhân, khởi nghiệp, tiết kiệm"),
+}
+
+
+def auto_settings() -> dict:
+    from auto_run import as_int, load_config, yes
+
+    cfg = load_config()
+    chosen = [k.strip() for k in (cfg.get("chu_de_nhom") or "").split(",") if k.strip() in TOPIC_PRESETS]
+    return {"hot": yes(cfg.get("tu_loc_hot", "yes")), "topics": chosen,
+            "presets": [{"id": k, "name": v[0]} for k, v in TOPIC_PRESETS.items()],
+            "hours": as_int(cfg.get("bai_moi_trong_gio"), 72), "per_run": as_int(cfg.get("so_video_moi_lan"), 1),
+            "top": as_int(cfg.get("top"), 8)}
+
+
+def auto_save_settings(d: dict):
+    keys_mod()
+    import bao_cao
+
+    topics = [t for t in d.get("topics", []) if t in TOPIC_PRESETS]
+    kws = ", ".join(TOPIC_PRESETS[t][1] for t in topics)
+    bao_cao.set_config("chu_de_nhom", ", ".join(topics))
+    bao_cao.set_config("chu_de", kws)
+    bao_cao.set_config("tu_loc_hot", "yes" if d.get("hot", True) or not topics else "no")
+    bao_cao.set_config("bai_moi_trong_gio", str(max(0, int(d.get("hours", 72)))))
+    bao_cao.set_config("so_video_moi_lan", str(min(10, max(1, int(d.get("per_run", 1))))))
+    bao_cao.set_config("top", str(min(30, max(1, int(d.get("top", 8))))))
+
+
 def auto_status() -> dict:
     keys_mod()
     import bao_cao
@@ -148,9 +183,10 @@ def auto_status() -> dict:
     last = ""
     if logs:
         lines = logs[-1].read_text(encoding="utf-8", errors="replace").splitlines()
-        last = "\n".join(l for l in lines if l.strip() and not l.startswith("[i]"))[-1500:]
+        last = "\n".join(l for l in lines if l.strip())[-2500:]
     p = AUTO_PROC.get("p")
     return {"on": bao_cao.is_on(load_config()), "running": bool(p and p.poll() is None), "last": last,
+            "settings": auto_settings(),
             "last_time": time.strftime("%H:%M %d/%m", time.localtime(logs[-1].stat().st_mtime)) if logs else ""}
 
 
@@ -161,17 +197,29 @@ def auto_set(on: bool):
     bao_cao._set_bat("yes" if on else "no")
 
 
-def auto_run_now() -> bool:
+def auto_run_now(urls: list[str] | None = None) -> bool:
+    """Chạy tự động 1 lần (theo chủ đề), hoặc làm đúng các link đã dán (mỗi link một video)."""
     p = AUTO_PROC.get("p")
     if p and p.poll() is None:
         return False
     (ROOT / "auto" / "log").mkdir(parents=True, exist_ok=True)
-    f = open(ROOT / "auto" / "log" / time.strftime("%Y%m%d-%H%M.txt"), "w", encoding="utf-8")
+    log = ROOT / "auto" / "log" / time.strftime("%Y%m%d-%H%M%S.txt")
     env = {**os.environ, "PYTHONIOENCODING": "utf-8"}
     venv = ROOT / ".venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
     py = str(venv) if venv.exists() else sys.executable
-    AUTO_PROC["p"] = subprocess.Popen([py, str(ROOT / "src" / "auto_run.py")], cwd=str(ROOT),
-                                      stdout=f, stderr=subprocess.STDOUT, env=env)
+    script = str(ROOT / "src" / "auto_run.py")
+    if urls:
+        # một tiến trình con chạy lần lượt từng link
+        code = ("import subprocess,sys;rc=0\n"
+                "for u in sys.argv[2:]:\n"
+                "    print('\\n===== ' + u, flush=True)\n"
+                "    rc |= subprocess.call([sys.executable, sys.argv[1], '--url', u])\n"
+                "sys.exit(rc)")
+        cmd = [py, "-c", code, script, *urls]
+    else:
+        cmd = [py, script]
+    f = open(log, "w", encoding="utf-8")
+    AUTO_PROC["p"] = subprocess.Popen(cmd, cwd=str(ROOT), stdout=f, stderr=subprocess.STDOUT, env=env)
     return True
 
 
@@ -396,8 +444,13 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/auto":
             auto_set(bool(self.read_json().get("on")))
             return self.send_json(auto_status())
+        if path == "/api/auto/settings":
+            auto_save_settings(self.read_json())
+            return self.send_json(auto_status())
         if path == "/api/auto/run":
-            started = auto_run_now()
+            urls = [u.strip() for u in (self.read_json().get("urls") or [])
+                    if re.match(r"https://(www\.)?threads\.(com|net)/", u.strip())][:20]
+            started = auto_run_now(urls)
             return self.send_json({"ok": started, "message": "" if started else "Đang chạy rồi"})
         if path == "/api/publish":
             data = self.read_json()

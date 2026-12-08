@@ -72,6 +72,15 @@ button:disabled{opacity:.5;cursor:default}
 .result{display:grid;gap:8px;width:100%}
 .result a.btn{background:var(--ok);border-color:var(--ok);color:#06281b}
 .log{font:12.5px/1.6 ui-monospace,Menlo,monospace;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px;max-height:170px;overflow:auto;white-space:pre-wrap;color:var(--sub);margin:0}
+.seg{display:grid;grid-template-columns:1fr 1fr;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:4px;gap:4px;margin-top:10px}
+.seg button{border:0;background:transparent;color:var(--sub);font-weight:600;border-radius:9px;padding:9px}
+.seg button.on{background:var(--panel);color:var(--acc2);box-shadow:0 1px 4px #0003}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.chips button{border-radius:999px;padding:7px 14px;font-weight:500}
+.chips button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.cap{font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--ink);margin:14px 0 4px}
+.sl{border:1px solid var(--line);border-radius:12px;padding:10px 12px}.sl div{display:flex;justify-content:space-between;align-items:center;font-weight:700;font-size:13px}
+.sl b{border:1px solid var(--line);border-radius:8px;padding:1px 9px;color:var(--acc2)}.sl input{width:100%;margin-top:8px}
 .acc{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
 .acc small{color:var(--sub);font-size:13px}.acc small.ok{color:var(--ok)}
 .full{padding:0 max(3vw,14px) 28px;max-width:1280px;margin:auto}
@@ -169,8 +178,24 @@ dialog::backdrop{background:#0009}
       <h2>Chế độ tự động</h2>
       <div class="acc"><span><b>Tự tìm bài hot, tạo video và đăng theo lịch</b><br><small id="autoSt">…</small></span>
         <button id="autoTog">…</button></div>
-      <div class="line" style="margin-top:8px"><button id="autoRun">Chạy ngay 1 lần</button><small class="note" id="autoInfo"></small></div>
-      <pre class="log" id="autoLog" hidden></pre>
+      <div class="seg"><button id="segHot" class="on">Theo chủ đề hot</button><button id="segUrl">Dán link Threads</button></div>
+      <div id="modeHot">
+        <div class="cap">Chọn chủ đề</div>
+        <div class="chips" id="topicChips"><button data-t="hot" class="on">🔥 Tự lọc hot Việt Nam</button></div>
+        <div class="cap">Bài đăng trong khoảng</div>
+        <select id="autoHours"><option value="24">24 giờ qua</option><option value="72">3 ngày qua</option><option value="168">7 ngày qua</option><option value="720">30 ngày qua</option><option value="0">Tất cả thời gian</option></select>
+      </div>
+      <div id="modeUrl" hidden>
+        <div class="cap">Link bài Threads (mỗi dòng một link)</div>
+        <textarea id="autoUrls" style="min-height:80px" placeholder="https://www.threads.com/@ten/post/..."></textarea>
+      </div>
+      <div class="row" style="margin-top:12px">
+        <div class="sl" id="slPer"><div>Số bài mỗi lần <b id="perV">1</b></div><input type="range" id="autoPer" min="1" max="10" value="1"></div>
+        <div class="sl"><div>Số bình luận <b id="topV">8</b></div><input type="range" id="autoTop" min="3" max="20" value="8"></div>
+      </div>
+      <div class="line" style="margin-top:10px"><button id="autoRun" class="primary">Chạy ngay</button><small class="note" id="autoInfo"></small></div>
+      <div class="cap">Nhật ký hoạt động</div>
+      <pre class="log" id="autoLog">Chưa chạy lần nào.</pre>
       <p class="note">Giờ chạy đặt bằng cai-lich.bat. Bật/tắt cũng làm được từ bot Telegram (/menu) hoặc file bat-tat-tu-dong.bat.</p>
     </section>
     <section class="panel" id="pubPanel" hidden>
@@ -334,14 +359,34 @@ $('conGo').onclick=async()=>{
     if(conKind==='youtube'){$('conMsg').textContent='Đã mở trang Google: đăng nhập, chọn kênh và bấm Cho phép. Xong thì đóng hộp này.';$('conGo').textContent='Kiểm tra lại';$('conGo').onclick=()=>{loadAccounts();setTimeout(()=>{if(window._acc&&window._acc.youtube.connected){$('conDlg').close();log('Đã kết nối YouTube')}else $('conMsg').textContent='Chưa thấy kết nối, hãy hoàn tất trên trang Google rồi bấm lại.'},700)}}
     else{$('conMsg').textContent='Đã mở trang TikTok: đăng nhập và bấm Cho phép. Nếu trang hiện ra một mã, sao chép và dán vào ô dưới.';$('conCodeBox').hidden=false;$('conGo').textContent='Xác nhận mã'}
   }catch(e){$('conMsg').textContent=e.message}};
+let autoSet=null,autoMode='hot',autoSaveT=0;
+function renderAutoSet(st){autoSet=st;const box=$('topicChips');
+  if(!box.dataset.done){box.insertAdjacentHTML('beforeend',st.presets.map(p=>`<button data-t="${p.id}">${esc(p.name)}</button>`).join(''));box.dataset.done=1;
+    box.querySelectorAll('button').forEach(b=>b.onclick=()=>{b.classList.toggle('on');saveAuto()})}
+  box.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.t==='hot'?st.hot:st.topics.includes(b.dataset.t)));
+  const h=$('autoHours');h.value=[...h.options].some(o=>+o.value===st.hours)?st.hours:72;
+  $('autoPer').value=st.per_run;$('perV').textContent=st.per_run;$('autoTop').value=st.top;$('topV').textContent=st.top}
+function saveAuto(){clearTimeout(autoSaveT);autoSaveT=setTimeout(()=>{
+  const on=[...$('topicChips').querySelectorAll('button.on')].map(b=>b.dataset.t);
+  fetch('/api/auto/settings',{method:'POST',body:JSON.stringify({hot:on.includes('hot'),topics:on.filter(t=>t!=='hot'),hours:+$('autoHours').value,per_run:+$('autoPer').value,top:+$('autoTop').value})}).then(()=>log('Đã lưu cài đặt tự động'))},400)}
+$('autoHours').onchange=saveAuto;
+$('autoPer').oninput=()=>{$('perV').textContent=$('autoPer').value;saveAuto()};
+$('autoTop').oninput=()=>{$('topV').textContent=$('autoTop').value;saveAuto()};
+const setMode=m=>{autoMode=m;$('segHot').classList.toggle('on',m==='hot');$('segUrl').classList.toggle('on',m==='url');$('modeHot').hidden=m!=='hot';$('modeUrl').hidden=m!=='url';$('slPer').hidden=m==='url'};
+$('segHot').onclick=()=>setMode('hot');$('segUrl').onclick=()=>setMode('url');
 function loadAuto(){fetch('/api/auto').then(r=>r.json()).then(a=>{if(a.on===undefined)return;
   $('autoSt').textContent=a.on?'Đang BẬT':'Đang TẮT';$('autoSt').classList.toggle('ok',a.on);
   $('autoTog').textContent=a.on?'Tắt tự động':'Bật tự động';$('autoTog').classList.toggle('primary',!a.on);$('autoTog').dataset.on=a.on?'1':'';
+  if(a.settings&&!autoSet)renderAutoSet(a.settings);
   $('autoRun').disabled=a.running;$('autoInfo').textContent=a.running?'Đang chạy… (vài phút)':(a.last_time?'Lần chạy gần nhất: '+a.last_time:'');
-  if(a.last){$('autoLog').hidden=false;$('autoLog').textContent=a.last}
-  if(a.running)setTimeout(loadAuto,5000)}).catch(()=>{})}
+  if(a.last){const el=$('autoLog');const end=el.scrollTop+el.clientHeight>=el.scrollHeight-5;el.textContent=a.last;if(end)el.scrollTop=el.scrollHeight}
+  if(a.running)setTimeout(loadAuto,3000)}).catch(()=>{})}
 $('autoTog').onclick=async()=>{await fetch('/api/auto',{method:'POST',body:JSON.stringify({on:!$('autoTog').dataset.on})});loadAuto()};
-$('autoRun').onclick=async()=>{const j=await (await fetch('/api/auto/run',{method:'POST',body:'{}'})).json();log(j.ok?'Đã bắt đầu chạy tự động 1 lần':j.message);setTimeout(loadAuto,800)};
+$('autoRun').onclick=async()=>{
+  const urls=autoMode==='url'?$('autoUrls').value.split(/\s+/).filter(u=>/^https:\/\/(www\.)?threads\.(com|net)\//.test(u)):[];
+  if(autoMode==='url'&&!urls.length)return log('Dán ít nhất một link bài Threads');
+  const j=await (await fetch('/api/auto/run',{method:'POST',body:JSON.stringify({urls})})).json();
+  log(j.ok?(urls.length?`Bắt đầu làm ${urls.length} link`:'Bắt đầu tìm bài hot và làm video'):j.message);setTimeout(loadAuto,1000)};
 function defaultMeta(){const t=(posts[0]&&posts[0].text||'').replace(/\s+/g,' ').trim();const short=t.length<=90?t:t.slice(0,87).replace(/\s+\S*$/,'')+'...';return{title:$('ytTitle').value.trim()||(short+' #shorts').slice(0,100),caption:$('caption').value.trim()||short+' #threads'}}
 async function publishJob(job){
   const targets=[];if($('pubYt').checked)targets.push('youtube');if($('pubTt').checked)targets.push('tiktok');
