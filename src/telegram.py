@@ -12,6 +12,13 @@ import secrets
 import time
 import urllib.error
 import urllib.request
+
+try:  # dùng chứng chỉ của Windows (máy có phần mềm diệt virus/proxy kiểm tra HTTPS vẫn kết nối được)
+    import truststore
+
+    truststore.inject_into_ssl()
+except Exception:
+    pass
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent

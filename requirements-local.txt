@@ -1,3 +1,4 @@
 -r requirements.txt
 playwright>=1.48
 anthropic>=2.18
+truststore>=0.10

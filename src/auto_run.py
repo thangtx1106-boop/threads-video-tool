@@ -18,6 +18,13 @@ import time
 import traceback
 from pathlib import Path
 
+try:  # dùng chứng chỉ của Windows (máy có phần mềm diệt virus/proxy kiểm tra HTTPS vẫn kết nối được)
+    import truststore
+
+    truststore.inject_into_ssl()
+except Exception:
+    pass
+
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 ROOT = HERE.parent

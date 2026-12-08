@@ -19,6 +19,13 @@ import re
 import urllib.error
 import urllib.request
 
+try:  # dùng chứng chỉ của Windows (máy có phần mềm diệt virus/proxy kiểm tra HTTPS vẫn kết nối được)
+    import truststore
+
+    truststore.inject_into_ssl()
+except Exception:
+    pass
+
 PLATFORMS = ["tiktok", "youtube"]
 
 
