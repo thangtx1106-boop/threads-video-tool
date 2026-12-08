@@ -2,6 +2,7 @@
 chcp 65001 >nul
 cd /d "%~dp0"
 set PYTHONIOENCODING=utf-8
+set "PLAYWRIGHT_BROWSERS_PATH=%~dp0.venv\ms-playwright"
 title Studio video thread
 set PY=python
 where python >nul 2>nul || set PY=py
@@ -15,10 +16,8 @@ if not exist ".venv\Scripts\python.exe" (
   %PY% -m venv .venv
 )
 ".venv\Scripts\python.exe" -m pip install -q --disable-pip-version-check -r requirements-local.txt
-if not exist ".venv\chromium-ok" (
-  echo Dang tai trinh duyet de lay binh luan Threads...
-  ".venv\Scripts\python.exe" -m playwright install chromium && echo ok> ".venv\chromium-ok"
-)
+rem Moi lan mo deu kiem tra trinh duyet (nhanh neu da co; tu tai lai khi Playwright duoc cap nhat)
+".venv\Scripts\python.exe" -m playwright install chromium chromium-headless-shell
 ".venv\Scripts\python.exe" tools\setup_fonts.py
 ".venv\Scripts\python.exe" server.py
 pause

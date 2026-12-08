@@ -2,6 +2,7 @@
 chcp 65001 >nul
 cd /d "%~dp0"
 set PYTHONIOENCODING=utf-8
+set "PLAYWRIGHT_BROWSERS_PATH=%~dp0.venv\ms-playwright"
 title Tu dong lay bai va dang video
 if not exist ".venv\Scripts\python.exe" (
   echo Hay chay start.bat mot lan truoc de cai dat.
