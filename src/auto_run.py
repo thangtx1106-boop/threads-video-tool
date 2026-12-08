@@ -279,6 +279,17 @@ def main() -> int:
 
     load_keys()
     cfg = load_config()
+    if a.scheduled:  # đọc nút bật/tắt bấm trên Telegram từ lúc tool nghỉ, trước khi xét bat
+        try:
+            import bao_cao
+            import telegram
+
+            if telegram.ready() and yes(cfg.get("telegram", "yes")):
+                ans = telegram.poll(0, on_command=lambda c: bao_cao.command(c, cfg))
+                if ans:
+                    handle_answers(ans, __import__("theo_doi").load(), cfg, [], True)
+        except Exception as e:  # noqa: BLE001
+            print(f"[!] Telegram: {e}")
     if a.scheduled and not yes(cfg.get("bat", "yes")):
         summary(["## ⏸ Đang tắt chạy tự động (bat: no trong auto/cau-hinh.txt)"])
         return 0

@@ -121,6 +121,13 @@ def poll(wait_s: int = 0, on_command=None) -> dict[str, str]:
             cq = u.get("callback_query")
             if cq and str((cq.get("message") or {}).get("chat", {}).get("id")) == chat():
                 act, _, key = (cq.get("data") or "").partition(":")
+                if act == "cmd" and on_command:  # nút trong menu: chạy như gõ lệnh
+                    try:
+                        api("answerCallbackQuery", callback_query_id=cq["id"])
+                        on_command(key)
+                    except Exception as e:  # noqa: BLE001
+                        send(f"⚠️ Lệnh lỗi: {e}")
+                    continue
                 pend = load_pending()
                 if key in pend and act in ("ok", "no"):
                     got[key] = act

@@ -3,7 +3,7 @@
     python src/bao_cao.py            # đọc view mới nhất rồi gửi báo cáo (không có Telegram thì in ra màn hình)
     python src/bao_cao.py --nghe 30  # nghe lệnh / nút bấm Telegram trong 30 phút
 
-Lệnh gửi cho bot:  /baocao  /tamdung  /tieptuc  /trangthai
+Lệnh gửi cho bot:  /menu (nút bật/tắt)  /baocao  /tat  /bat
 """
 from __future__ import annotations
 
@@ -84,25 +84,35 @@ def _set_bat(value: str):
     CONFIG.write_text(txt, encoding="utf-8")
 
 
+def is_on(cfg: dict) -> bool:
+    return str(cfg.get("bat", "yes")).strip().lower() in ("yes", "y", "1", "co", "có", "on", "bat", "bật", "true")
+
+
+def menu(cfg: dict):
+    import telegram
+
+    pend = telegram.load_pending()
+    state = "▶️ Tự động đang BẬT" if is_on(cfg) else "⏸ Tự động đang TẮT"
+    toggle = ("⏸ Tắt tự động", "cmd:/tamdung") if is_on(cfg) else ("▶️ Bật tự động", "cmd:/tieptuc")
+    telegram.send(f"{state}\nVideo chờ duyệt: {len(pend)}",
+                  [[toggle], [("📊 Báo cáo", "cmd:/baocao")]])
+
+
 def command(cmd: str, cfg: dict):
     import telegram
 
-    if cmd in ("/baocao", "/start"):
+    if cmd == "/baocao":
         telegram.send(build(cfg))
-    elif cmd == "/tamdung":
+    elif cmd in ("/tamdung", "/tat"):
         _set_bat("no")
         cfg["bat"] = "no"
-        telegram.send("⏸ Đã tạm dừng chạy tự động theo lịch. Gửi /tieptuc để bật lại.")
-    elif cmd == "/tieptuc":
+        menu(cfg)
+    elif cmd in ("/tieptuc", "/bat"):
         _set_bat("yes")
         cfg["bat"] = "yes"
-        telegram.send("▶️ Đã bật lại chạy tự động theo lịch.")
-    elif cmd == "/trangthai":
-        pend = telegram.load_pending()
-        on = "đang BẬT" if str(cfg.get("bat", "yes")).lower() in ("yes", "y", "1", "on", "true") else "đang TẠM DỪNG"
-        telegram.send(f"Chạy tự động {on}. Video chờ duyệt: {len(pend)}.")
-    else:
-        telegram.send("Lệnh: /baocao  /tamdung  /tieptuc  /trangthai")
+        menu(cfg)
+    else:  # /start, /menu, /trangthai, lệnh lạ: hiện menu có nút
+        menu(cfg)
 
 
 def main() -> int:

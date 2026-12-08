@@ -52,7 +52,7 @@ Cách đăng TikTok (dòng `tiktok_cach_dang` trong cấu hình):
 ## Bước 4. Đặt giờ chạy tự động
 Bấm đúp **cai-lich.bat**, gõ các giờ muốn chạy, ví dụ `08:00 12:00 19:30`, Enter.
 Từ đó máy tự chạy vào các giờ đó (máy cần bật và đã đăng nhập Windows; nếu bỏ lỡ thì chạy bù khi bật máy).
-Muốn tắt: chạy lại **cai-lich.bat** và gõ `tat`, hoặc sửa `bat: no` trong `auto\cau-hinh.txt`.
+**Bật/tắt tự động:** bấm đúp **bat-tat-tu-dong.bat** (mỗi lần bấm đổi trạng thái), hoặc bấm nút trong bot Telegram (`/menu`). Khi tắt, lịch vẫn còn nhưng tool không làm gì. Gỡ hẳn lịch: chạy lại **cai-lich.bat** và gõ `tat`.
 
 ## Bước 5. Bot Telegram: báo cáo + duyệt 1 chạm (5 phút)
 1. Trên điện thoại mở Telegram, tìm **@BotFather**, gửi `/newbot`, đặt tên bot. BotFather trả về một **token**.
@@ -63,7 +63,7 @@ Từ đó:
 - Mỗi video làm xong được gửi về Telegram kèm kịch bản và 2 nút **✅ Đăng / ❌ Bỏ**. Tool chờ bạn bấm tối đa `cho_duyet_phut` phút; bấm muộn hơn thì lần chạy sau sẽ đăng. Muốn đăng luôn không cần duyệt: sửa `duyet_qua_telegram: no`.
 - Muốn bấm lúc nào cũng đăng ngay: để cửa sổ **nghe-telegram.bat** mở.
 - Báo cáo cuối ngày: chạy lại **cai-lich.bat**, nhập giờ chạy rồi giờ báo cáo (mặc định 21:30). Gửi tay: bấm đúp **bao-cao.bat**.
-- Lệnh gửi cho bot: `/baocao` (báo cáo ngay), `/tamdung` (dừng chạy theo lịch), `/tieptuc`, `/trangthai`. Tool chỉ nghe lệnh từ đúng tài khoản Telegram của bạn, và đọc lệnh khi đang chạy hoặc khi nghe-telegram.bat mở.
+- Gửi `/menu` cho bot để hiện **nút Bật / Tắt tự động** và nút Báo cáo. Gõ tay cũng được: `/tat`, `/bat`, `/baocao`. Tool chỉ nghe lệnh từ đúng tài khoản Telegram của bạn, và đọc lệnh khi đang chạy hoặc khi nghe-telegram.bat mở.
 
 ## Bước 6. Vòng lặp view: Phần 2/3, loại chủ đề ít view
 - Cần quyền **đọc lượt xem**: chạy lại **ket-noi.bat** cho YouTube (chọn 1) và TikTok (chọn 2) một lần để cấp thêm quyền. TikTok: trong app trên developers.tiktok.com bật thêm scope `video.list` trước khi kết nối lại.
