@@ -21,6 +21,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 ROOT = HERE.parent
+os.environ.setdefault("PLAYWRIGHT_BROWSERS_PATH", str(ROOT / ".venv" / "ms-playwright"))  # trình duyệt nằm trong thư mục tool
 CONFIG = ROOT / "auto" / "cau-hinh.txt"
 CONFIG_SAMPLE = ROOT / "auto" / "cau-hinh-mau.txt"
 DONE = ROOT / "auto" / "da-lam.txt"

@@ -2,6 +2,7 @@
 chcp 65001 >nul
 cd /d "%~dp0"
 set PYTHONIOENCODING=utf-8
+set "PLAYWRIGHT_BROWSERS_PATH=%~dp0.venv\ms-playwright"
 title Studio video thread
 set PY=python
 where python >nul 2>nul || set PY=py
